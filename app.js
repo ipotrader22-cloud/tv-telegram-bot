@@ -201,6 +201,7 @@ const BROKER_EOD_CALLBACKS = createBrokerEodCallbackRegistry();
 const EDGE_ENTRY_FILL_IN_FLIGHT = new Map();
 const EDGE_EXTERNAL_CLOSE_IN_FLIGHT = new Map();
 const EDGE_BROKER_EXIT_IN_FLIGHT = new Map();
+const STANDARD_BRIDGE_CLOSE_IN_FLIGHT = new Map();
 let pendingSheetMutationTail = Promise.resolve();
 let ledgerSheetMutationTail = Promise.resolve();
 let webhookInboxMutationTail = Promise.resolve();
@@ -2303,6 +2304,30 @@ function quotedSheetName(sheetName) {
   return `'${String(sheetName || '').replace(/'/g, "''")}'`;
 }
 
+async function readPublicationSheets(sheets, ranges) {
+  // One fresh request per publication snapshot. Never retain row numbers/data
+  // across calls or fall back to empty sheets after a failed/partial response.
+  // Small injected/legacy clients may implement only values.get.
+  if (typeof sheets.spreadsheets.values.batchGet !== 'function') {
+    return Promise.all(ranges.map(([name, range]) => readSheet(sheets, name, range)));
+  }
+  const response = await sheets.spreadsheets.values.batchGet({
+    spreadsheetId: GOOGLE_SHEET_ID,
+    ranges: ranges.map(([name, range]) => `${quotedSheetName(name)}!${range}`),
+  });
+  const values = response?.data?.valueRanges;
+  if (response?.data?.spreadsheetId !== GOOGLE_SHEET_ID ||
+      !Array.isArray(values) || values.length !== ranges.length ||
+      values.some((value, index) => !value || typeof value.range !== 'string' ||
+        value.range.slice(0, value.range.lastIndexOf('!')).replace(/^'|'$/g, '').replace(/''/g, "'") !== ranges[index][0] ||
+        (value.values !== undefined && (!Array.isArray(value.values) ||
+          value.values.some(row => !Array.isArray(row)))))) {
+    throw new Error('Incomplete publication worksheet response');
+  }
+  // Google returns valueRanges in requested order; a valid empty range omits values.
+  return values.map(value => value.values || []);
+}
+
 function sheetCellHasValue(value) {
   return value !== undefined &&
     value !== null &&
@@ -2995,11 +3020,11 @@ async function getStandardBridgeClosePublicationState(
 ) {
   await ensureTradeMetadataSheet(sheets);
   const deliveryId = rawBridgeDeliveryId(row?.raw);
-  const [openRows, tradeRows, closedRows, metadataRows] = await Promise.all([
-    readSheet(sheets, OPEN_POSITIONS_SHEET, 'A:V'),
-    readSheet(sheets, TRADES_SHEET, 'A:V'),
-    readSheet(sheets, CLOSED_TRADES_SHEET, 'A:V'),
-    readSheet(sheets, TRADE_METADATA_SHEET, 'A:Y'),
+  const [openRows, tradeRows, closedRows, metadataRows] = await readPublicationSheets(sheets, [
+    [OPEN_POSITIONS_SHEET, 'A:V'],
+    [TRADES_SHEET, 'A:V'],
+    [CLOSED_TRADES_SHEET, 'A:V'],
+    [TRADE_METADATA_SHEET, 'A:Y'],
   ]);
 
   const wantedSetup = String(row?.setup_id || '').trim();
@@ -3078,7 +3103,26 @@ async function markStandardBridgeClosePublicationComplete(sheets, row) {
   let state = null;
   const maxAttempts = 20;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    state = await getStandardBridgeClosePublicationState(sheets, row);
+    const deliveryId = rawBridgeDeliveryId(row?.raw);
+    await ensureTradeMetadataSheet(sheets);
+    const metadataRows = await readSheet(sheets, TRADE_METADATA_SHEET, 'A:Y');
+    let metadata = null;
+    if (deliveryId) {
+      for (let index = 1; index < metadataRows.length; index++) {
+        const parsed = parseTradeMetadataRow(metadataRows[index] || []);
+        if (String(parsed.bridge_delivery_id || '').trim() === deliveryId) {
+          metadata = { row_number: index + 1, metadata: parsed };
+          break;
+        }
+      }
+    }
+    let closed = null;
+    if (metadata && !metadata.metadata.closed_trade_written) {
+      const closedRows = await readSheet(sheets, CLOSED_TRADES_SHEET, 'A:V');
+      closed = findRawBridgeDeliveryRow(closedRows, [11, 21], deliveryId) ||
+        findCompactClosedTradeRow(closedRows, metadata.metadata);
+    }
+    state = { delivery_id: deliveryId, metadata, closed };
     const closedWritten = Boolean(
       state?.metadata?.metadata?.closed_trade_written
     );
@@ -3148,9 +3192,9 @@ async function getEdgeEntryFillPublicationState(sheets, setupId) {
     };
   }
 
-  const [openRows, tradeRows] = await Promise.all([
-    readSheet(sheets, OPEN_POSITIONS_SHEET, 'A:L'),
-    readSheet(sheets, TRADES_SHEET, 'A:K'),
+  const [openRows, tradeRows] = await readPublicationSheets(sheets, [
+    [OPEN_POSITIONS_SHEET, 'A:L'],
+    [TRADES_SHEET, 'A:K'],
   ]);
 
   const open = findRawSetupRow(openRows, 11, wanted);
@@ -3264,11 +3308,11 @@ async function getEdgeExternalClosePublicationState(sheets, setupId, reconciliat
   }
 
   await ensureTradeMetadataSheet(sheets);
-  const [openRows, tradeRows, closedRows, metadataRows] = await Promise.all([
-    readSheet(sheets, OPEN_POSITIONS_SHEET, 'A:L'),
-    readSheet(sheets, TRADES_SHEET, 'A:K'),
-    readSheet(sheets, CLOSED_TRADES_SHEET, 'A:L'),
-    readSheet(sheets, TRADE_METADATA_SHEET, 'A:Y'),
+  const [openRows, tradeRows, closedRows, metadataRows] = await readPublicationSheets(sheets, [
+    [OPEN_POSITIONS_SHEET, 'A:L'],
+    [TRADES_SHEET, 'A:K'],
+    [CLOSED_TRADES_SHEET, 'A:L'],
+    [TRADE_METADATA_SHEET, 'A:Y'],
   ]);
   const open = findRawSetupRow(openRows, 11, wantedSetup);
   const trade = findRawReconciliationRow(tradeRows, 10, wantedReconciliation);
@@ -3437,11 +3481,11 @@ async function getEdgeBrokerExitPublicationState(
   }
 
   await ensureTradeMetadataSheet(sheets);
-  const [openRows, tradeRows, closedRows, metadataRows] = await Promise.all([
-    readSheet(sheets, OPEN_POSITIONS_SHEET, 'A:L'),
-    readSheet(sheets, TRADES_SHEET, 'A:K'),
-    readSheet(sheets, CLOSED_TRADES_SHEET, 'A:L'),
-    readSheet(sheets, TRADE_METADATA_SHEET, 'A:Y'),
+  const [openRows, tradeRows, closedRows, metadataRows] = await readPublicationSheets(sheets, [
+    [OPEN_POSITIONS_SHEET, 'A:L'],
+    [TRADES_SHEET, 'A:K'],
+    [CLOSED_TRADES_SHEET, 'A:L'],
+    [TRADE_METADATA_SHEET, 'A:Y'],
   ]);
   const open = findRawSetupRow(openRows, 11, wantedSetup);
   const trade = findRawReconciliationEventRow(
@@ -12326,7 +12370,16 @@ async function processRecognizedTradingViewWebhookLifecycle(
       ? `${parsedRow.setup_id}:${parsedRow.reconciliation_id}:${normalizedEdgeBrokerExitEvent(parsedRow.event)}`
       : '';
 
-  if (!edgeSetupId && !edgeExternalCloseKey && !edgeBrokerExitKey) {
+  const standardBridgeCloseKey =
+    isBridgeExecutionCallback(reqBody) &&
+    ['TP', 'SL', 'EOD'].includes(parsedRow?.event) &&
+    rawBridgeDeliveryId(parsedRow?.raw)
+      ? crypto.createHash('sha256').update(canonicalJson([
+          GOOGLE_SHEET_ID, parsedRow.setup_id, parsedRow.event,
+          rawBridgeDeliveryId(parsedRow.raw), reqBody])).digest('hex')
+      : '';
+
+  if (!edgeSetupId && !edgeExternalCloseKey && !edgeBrokerExitKey && !standardBridgeCloseKey) {
     return processRecognizedTradingViewWebhookLifecycleCore(
       reqBody,
       parsedRow,
@@ -12340,8 +12393,10 @@ async function processRecognizedTradingViewWebhookLifecycle(
     ? EDGE_ENTRY_FILL_IN_FLIGHT
     : edgeExternalCloseKey
       ? EDGE_EXTERNAL_CLOSE_IN_FLIGHT
-      : EDGE_BROKER_EXIT_IN_FLIGHT;
-  const inFlightKey = edgeSetupId || edgeExternalCloseKey || edgeBrokerExitKey;
+      : edgeBrokerExitKey
+        ? EDGE_BROKER_EXIT_IN_FLIGHT
+        : STANDARD_BRIDGE_CLOSE_IN_FLIGHT;
+  const inFlightKey = edgeSetupId || edgeExternalCloseKey || edgeBrokerExitKey || standardBridgeCloseKey;
   const existing = inFlightRegistry.get(inFlightKey);
   if (existing) return existing;
 
@@ -14313,6 +14368,7 @@ if (require.main === module) {
 }
 
 module.exports.__test = {
+  readPublicationSheets,
   parseJsonTradingViewAlert,
   isSmiForwardPayload,
   isSmiForwardRow,
