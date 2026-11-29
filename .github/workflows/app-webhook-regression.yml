@@ -10,6 +10,7 @@ on:
       - "tests/test_smio_pine_identity_escape.js"
       - "tests/smio_dashboard_trade_id_regression.cjs"
       - "tests/test_broker_eod_callback_idempotency.js"
+      - "tests/test_publication_read_reliability.js"
       - "tests/test_option_proof_payload.js"
       - "tests/test_vixale_edge_app_integration.js"
       - "tests/test_vixale_edge_pending_eod_cleanup.js"
@@ -61,6 +62,9 @@ jobs:
 
       - name: Run broker callback regression
         run: node tests/test_broker_eod_callback_idempotency.js
+
+      - name: Run publication read amplification and failure recovery fixtures
+        run: node tests/test_publication_read_reliability.js
 
       - name: Run SMIO Pine JSON identifier regression
         run: node tests/test_smio_pine_identity_escape.js

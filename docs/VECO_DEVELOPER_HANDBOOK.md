@@ -1,3 +1,17 @@
+## November 28, 2026 — Callback read reduction (PR-only candidate)
+
+Handbook update required: YES. Publication state uses fresh multi-range Sheets
+reads; standard close completion reads exact metadata and legacy Closed Trades
+only when needed. No data/row-number cache is introduced. Identical concurrent
+standard closes now share the existing lifecycle promise pattern through Telegram
+and durable completion; persistent markers still govern restart and completed
+duplicates. Ledger locks, execution evidence and HTTP retry ownership remain.
+An accepted Telegram send followed by a lost marker still has an ambiguous
+delivery window. No production deployment or historical recovery is claimed.
+See [the reliability report](SHEETS_PUBLICATION_RELIABILITY_2026-11-28.md) for
+measured read counts, failure fixtures, known baseline test failure and rollout.
+Rollback is a code-only revert PR/deploy preserving every ledger/queue record.
+
 ## November 24, 2026 — Repository operating instructions and verification map
 
 Handbook update required: YES. Repository-root `AGENTS.md` now consolidates
