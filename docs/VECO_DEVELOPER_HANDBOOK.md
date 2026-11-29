@@ -1,3 +1,16 @@
+## November 28, 2026 — SMIO maintenance priority (PR-only candidate)
+
+Handbook update required: YES. The existing SMIO maintenance pass evaluates its
+unchanged EOD gates before inbox/reconciliation, skips overlapping passes and
+releases that claim on cancellation. Existing status health exposes monotonic
+phase/pass durations and skipped-overlap count. No broker lock, evidence gate,
+session, reservation, replacement budget or durable callback contract changes.
+Already-running maintenance/shared-lock work can still delay the next EOD pass.
+See [the scheduler report](EOD_SCHEDULER_RELIABILITY_2026-11-28.md) for fake-broker
+measurements, Windows/frozen-package fingerprints, PR #435 overlap and separate
+rollout gates. No local installation, restart or production deployment occurred.
+Rollback preserves all journals/outbox state and restores only reviewed code.
+
 ## November 24, 2026 — Repository operating instructions and verification map
 
 Handbook update required: YES. Repository-root `AGENTS.md` now consolidates

@@ -65,6 +65,7 @@ class DemoLifecycle:
         self.routing_lock = asyncio.Lock()
         self.refresh_timeout = 10
         self.health = {}
+        self._maintenance_running = False
         self.ingress = DurableIngress(self.journal_path.with_name("smio_demo_inbox.json"))
 
     async def accept_signal(self, data):
@@ -677,19 +678,31 @@ class DemoLifecycle:
             self.health["eod_last_successful_evaluation_at"] = self.timestamp()
 
     async def maintenance_pass(self):
-        """One failed reconciliation must not silently suppress the EOD evaluation."""
-        for name in ("process_inbox", "reconcile", "eod_failsafe_pass"):
-            self.health[name + "_started_at"] = self.timestamp()
-            try:
-                await getattr(self, name)()
-                self.health[name + "_last_success_at"] = self.timestamp()
-                self.health.pop(name + "_error", None)
-            except Exception as error:
-                # Exception type only: broker/network exception text can carry identifiers.
-                self.health[name + "_error"] = type(error).__name__
-                print("[SMIO DEMO MAINTENANCE BLOCKED]", name, type(error).__name__)
-            finally:
-                self.health[name + "_finished_at"] = self.timestamp()
+        """Prioritize existing EOD gates; never start competing maintenance passes."""
+        if self._maintenance_running:
+            self.health["maintenance_overlap_skipped"] = self.health.get("maintenance_overlap_skipped", 0) + 1
+            return
+        # No await between check and claim on the existing event loop.
+        self._maintenance_running = True
+        started = time.monotonic()
+        try:
+            for name in ("eod_failsafe_pass", "process_inbox", "reconcile"):
+                phase_started = time.monotonic()
+                self.health[name + "_started_at"] = self.timestamp()
+                try:
+                    await getattr(self, name)()
+                    self.health[name + "_last_success_at"] = self.timestamp()
+                    self.health.pop(name + "_error", None)
+                except Exception as error:
+                    # Exception type only: broker/network text can carry identifiers.
+                    self.health[name + "_error"] = type(error).__name__
+                    print("[SMIO DEMO MAINTENANCE BLOCKED]", name, type(error).__name__)
+                finally:
+                    self.health[name + "_finished_at"] = self.timestamp()
+                    self.health[name + "_duration_ms"] = round((time.monotonic() - phase_started) * 1000, 3)
+        finally:
+            self.health["maintenance_duration_ms"] = round((time.monotonic() - started) * 1000, 3)
+            self._maintenance_running = False
 
     async def reconcile(self):
         async with self.routing_lock, self.core.ib_lock:
