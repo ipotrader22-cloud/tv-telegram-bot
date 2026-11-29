@@ -1,4 +1,28 @@
-# EOD scheduler reliability — PR-only candidate, November 28, 2026
+# EOD scheduler reliability — November 28, 2026
+
+## Subsequent owner authorization and deployment hold
+
+After the PR-only deliverable, the owner instructed "merge and deploy" for
+PRs #436/#437. PR #437 is the selected scheduler implementation; leave the
+overlapping PR #435 unmerged rather than combining competing diagnostics.
+Both handbook additions are preserved when incorporating merged PR #436.
+
+Read-only Windows preflight at 19:20 ET found a connected simulated account,
+one stock position and one SMIO-owned working target in the client-local order
+view, two unresolved CLOSE_PENDING records with
+`bridge_process_changed_after_signal` coverage blockers, and five outbox records:
+three historical quarantines and two active publication retries. This is not an
+all-client order audit or proof that any pending publication completed.
+The current installed Prime forced-EOD configuration is 15:55, not the 15:59
+default example below; all configuration remains unchanged.
+
+Windows source replacement/restart is held because losing the current process's
+execution coverage can obstruct recovery of the open position. Preserve its
+working target, journals, outbox and quarantines. The necessary next gate is
+genuine broker/history/publication reconciliation and a verified safe restart
+boundary; this authorization does not permit flattening, cancellation, fabricated
+fills or clearing state to obtain that gate. The frozen Monday artifacts remain
+unchanged. The sections below retain the original PR-preparation evidence.
 
 Handbook update required: YES. Base `6085cf1e4008a5d90fd786c429708216cd90db0b`.
 This task stops before merge, deployment, Windows installation or restart.

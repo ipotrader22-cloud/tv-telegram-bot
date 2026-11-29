@@ -1,3 +1,27 @@
+## November 28, 2026 — Reliability rollout authorization and Windows hold
+
+The owner subsequently authorized "merge and deploy" for PRs #436 and #437.
+This supersedes their initial PR-only endpoint, not broker safety or the frozen
+November 30 artifact boundary. PR #436 merged as `fbfa3e8052aac3690b1e46b7515503ba4bfef8e5`;
+Render deployment `dep-dc5mvjtbedkc73eukjf0` reached LIVE with the normal preload
+chain. Natural post-change broker callback acceptance remains unverified.
+PR #437 is the selected scheduler implementation; do not also merge overlapping
+PR #435 or the earlier completion-read branch without reviewing the remaining delta.
+
+At 19:20 ET, read-only installed bridge diagnostics showed a connected simulated
+account, one stock position and one SMIO-owned working target in the client-local
+order view, two CLOSE_PENDING reservations blocked by execution-history coverage,
+and five callback records (three historical quarantines, two active retries).
+The Windows installation/restart is held to preserve current execution coverage.
+Do not flatten, cancel, clear reservations/quarantine or replay callbacks merely
+to unblock deployment. Reconcile genuine evidence and establish a safe restart
+boundary before the separately controlled Windows install. Runtime Prime forced
+EOD is currently configured at 15:55; repository default examples of 15:59 are
+not the installed configuration. Neither value was changed by this work.
+
+The following candidate notes describe the original PR preparation; this dated
+release note supersedes their PR-only status where explicitly stated.
+
 ## November 28, 2026 — SMIO maintenance priority (PR-only candidate)
 
 Handbook update required: YES. The existing SMIO maintenance pass evaluates its
@@ -10,6 +34,20 @@ See [the scheduler report](EOD_SCHEDULER_RELIABILITY_2026-11-28.md) for fake-bro
 measurements, Windows/frozen-package fingerprints, PR #435 overlap and separate
 rollout gates. No local installation, restart or production deployment occurred.
 Rollback preserves all journals/outbox state and restores only reviewed code.
+
+## November 28, 2026 — Callback read reduction (PR-only candidate)
+
+Handbook update required: YES. Publication state uses fresh multi-range Sheets
+reads; standard close completion reads exact metadata and legacy Closed Trades
+only when needed. No data/row-number cache is introduced. Identical concurrent
+standard closes now share the existing lifecycle promise pattern through Telegram
+and durable completion; persistent markers still govern restart and completed
+duplicates. Ledger locks, execution evidence and HTTP retry ownership remain.
+An accepted Telegram send followed by a lost marker still has an ambiguous
+delivery window. No production deployment or historical recovery is claimed.
+See [the reliability report](SHEETS_PUBLICATION_RELIABILITY_2026-11-28.md) for
+measured read counts, failure fixtures, known baseline test failure and rollout.
+Rollback is a code-only revert PR/deploy preserving every ledger/queue record.
 
 ## November 24, 2026 — Repository operating instructions and verification map
 
