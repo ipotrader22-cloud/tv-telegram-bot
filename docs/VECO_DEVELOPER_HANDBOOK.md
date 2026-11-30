@@ -1,3 +1,20 @@
+## November 30, 2026 — Owner-authorized working writer rollout
+
+The owner explicitly authorized completing the source repair and promoting the
+verified Engine 2 fix and corrected preopen schedule to the working cron. This
+supersedes the earlier no-production boundary for this narrow Engine 2 task only.
+Preserve all strategy, source, lot, history, publication and email safeguards.
+
+A nonempty VIXALE_V2_PREOPEN_READINESS_DATE selects a read-only CLI preflight
+instead of any financial worker. It checks only the current/next NYSE date with
+already completed source sessions, existing ledger reads, approved Google daily
+coverage and carried-lot historical proofs. It never saves a preparation, creates
+model events, publishes Sheets or constructs an email client. Clear this temporary
+flag and deploy normal worker configuration before the next scheduled session.
+GitHub source-only evidence is explicitly distinct from Render/database/held-lot
+readiness. Calendar/source rejection never falls through into financial execution.
+Handbook update required: YES.
+
 ## November 30, 2026 — Preopen provider gap and bounded recovery
 
 Handbook update required: YES. See [incident and recovery contract](ENGINE2_PREOPEN_RECOVERY_20261130.md).
@@ -7,8 +24,14 @@ deadline. Do not backdate or loosen completeness to force a successful review.
 Same-request transient retries, date/config-bound certified-group checkpoints,
 explicit safe source-session diagnostics and continuous preopen scheduling improve
 recovery without changing research, sources, model rules or the email outbox.
-Deploy only the isolated cron after exact-head CI; production website stays unchanged.
+The existing cron feeds a workbook consumed by production: do not deploy this
+repair there under a no-production instruction. Final validation is on a separate
+credential-free synthetic service; the original working cron runtime/schedule
+were restored. See the linked incident record for exact CI/deploy evidence.
 Full real source coverage remains a separate readiness requirement.
+The 09:28 request-start guard also covers news and carried-lot minute sources,
+not only daily OHLCV retries; collection crossing the boundary cannot start
+another provider request. The final preparation still must complete before 09:30.
 
 ## November 24, 2026 — Branch-specific repository instruction rollout
 

@@ -62,3 +62,15 @@ test('Dec 1 readiness uses Nov 30 completed session and continuous final preopen
  }
  await assert.rejects(preparePreopen({date:'2026-12-01',env,clock:()=>new Date('2026-12-01T14:28:00Z'),getPrior:()=>assert.fail('no late DB research'),fetchFn:()=>assert.fail('no late collection')}),/OUTSIDE_PREOPEN_WINDOW/);
 });
+test('real preopen collector cannot start the next provider batch after clock crosses 09:28',async()=>{
+ let now=new Date('2026-12-01T14:27:59Z'),requests=0;
+ await assert.rejects(preparePreopen({date:'2026-12-01',env:{...env,VIXALE_V2_RESEARCH_UNIVERSE:'AAPL',VIXALE_V2_RESEARCH_SECTORS_JSON:'{"AAPL":"SMH"}'},clock:()=>now,getPrior:async()=>null,
+  fetchFn:async(url,options)=>{
+   requests++;assert.equal(requests,1,'no subsequent network request after cutoff');
+   const entities=JSON.parse(JSON.parse(options.body.get('f.req'))[0][0][1])[0];
+   const series=entities.map(e=>[e[1],null,null,[[null,null,daily('2026-12-01')]],null,null,null,e[1][0]+' Corporation',86400]);
+   now=new Date('2026-12-01T14:28:00Z');
+   return {ok:true,status:200,text:async()=>")]}'\n"+JSON.stringify([['wrb.fr','c2u4wc',JSON.stringify([series])]])};
+  }}),/OUTSIDE_PREOPEN_WINDOW/);
+ assert.equal(requests,1);
+});
