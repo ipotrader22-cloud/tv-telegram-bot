@@ -187,6 +187,14 @@ the intended buyback is 109.00, valid on the broker's verified half-point
 band. The executor still checks the resulting price against the downloaded
 CME market rule before submission.
 
+November 29 partial-entry amendment: leave the unfilled remainder working at
+the original limit. A profit-target touch, confirmed Mayday, or the 15:55 exit
+starts cancellation before covering the proven position. The owner separately
+authorized an eight-lot paper add-on at 75.25 for the existing two-lot position.
+The durable add-on request must reconcile the exact previous target cancellation
+and confirm zero target fills before reserving the eight. A racing target fill
+skips the add-on and preserves residual exit management.
+
 Local adapter fixes cover pinned ib_insync connect compatibility, string-valued
 underlying IDs, explicit operator expiry timezone versus exchange trading hours,
 and premium-dependent CME tick rules. The rounded target is never repriced;

@@ -173,8 +173,11 @@ class Engine:
         self.prefix = "ESSTR:" + plan.session
         self.entry_ref = self.prefix + ":ENTRY"
         self.addon_ref = self.prefix + ":ENTRY:ADDON"
+        self.initial_target_ref = self.prefix + ":TARGET"
         if self.state.get("addon_ref") not in (None, self.addon_ref):
             raise ValueError("Invalid owner add-on reference")
+        if self.state.get("retired_target_ref") not in (None, self.initial_target_ref):
+            raise ValueError("Invalid retired target reference")
 
     def entry_orders(self, orders):
         refs = [self.entry_ref]
@@ -196,12 +199,47 @@ class Engine:
         self.state["blocked"] = reason
         return []
 
+    def exit_orders(self, orders):
+        refs = (self.state.get("retired_target_ref"), self.state["target_ref"], *self.state["close_refs"])
+        return [orders.get(ref) for ref in refs if ref]
+
+    def owner_addon(self, snap, entry, ask):
+        """Cancel the exact old target before submitting an explicitly requested remainder."""
+        s = self.state
+        request = s["owner_addon_request"]
+        target = snap.orders.get(s["target_ref"])
+        quantity = request["quantity"]
+        if (s.get("addon_ref") or s.get("retired_target_ref") or s["close_refs"]
+                or not target or target.ref != self.initial_target_ref or entry.status not in TERMINAL
+                or not isinstance(quantity, int) or not 0 < quantity < 10 or entry.filled + quantity != 10):
+            return self.block("OWNER_ADDON_STATE_MISMATCH")
+        expired = snap.now >= datetime.fromisoformat(request["expires_at"])
+        eligible = (not expired and not s["reason"] and not target.filled and snap.session_open
+                    and snap.target_price_valid and ask is not None
+                    and target_price(entry.average) < ask < entry.average * D("1.65"))
+        if target.status not in TERMINAL:
+            if eligible and target.status != "PendingCancel":
+                request["cancel_requested"] = True
+                return [Command("CANCEL", target.ref)]
+            if not request.get("cancel_requested") and (expired or target.filled or s["reason"]):
+                s.pop("owner_addon_request")
+                s["owner_addon_outcome"] = "SKIPPED"
+            return None
+        s.pop("owner_addon_request")
+        s["owner_addon_outcome"] = "SKIPPED"
+        if request.get("cancel_requested") and target.status in ("Cancelled", "ApiCancelled"):
+            s.update(retired_target_ref=target.ref, target_ref=None)
+            if eligible:
+                s.update(addon_ref=self.addon_ref, owner_addon_outcome="RESERVED")
+                return [Command("SUBMIT", self.addon_ref, "SELL", quantity, "LMT",
+                                str(self.plan.entry_limit), "OWNER_ADDON")]
+        return None
+
     def reconcile_held_flat(self, snap):
         """Close the journal without broker effects only after a proven full exit."""
         state = self.state
         entry = self.entry_summary(snap.orders)
-        exit_refs = ([state["target_ref"]] if state["target_ref"] else []) + state["close_refs"]
-        exits = [snap.orders.get(ref) for ref in exit_refs]
+        exits = self.exit_orders(snap.orders)
         if (not state["started"] or not snap.held_flat_evidence
                 or snap.call_position or snap.put_position
                 or not entry or not entry.proven or entry.status not in TERMINAL
@@ -243,8 +281,7 @@ class Engine:
             return self.block("ENTRY_ACK_UNKNOWN")
         if not entry.proven or not 0 <= entry.filled <= 10:
             return self.block("ENTRY_EXECUTIONS_UNPROVEN")
-        exit_refs = ([s["target_ref"]] if s["target_ref"] else []) + s["close_refs"]
-        exits = [snap.orders.get(ref) for ref in exit_refs]
+        exits = self.exit_orders(snap.orders)
         if any(o is None or not o.proven or o.filled < 0 for o in exits):
             return self.block("EXIT_ACK_OR_EXECUTIONS_UNKNOWN")
         closed = sum(o.filled for o in exits)
@@ -261,16 +298,19 @@ class Engine:
             confirmation = snap.confirmed_mayday(entry.average)
             if confirmation:
                 s.update(reason="MAYDAY", mayday_confirmation=confirmation)
-        # Normal entry cancels on the first partial fill. An explicit owner
-        # add-on may work at the same limit until full or an exit is due.
-        # Confirm all entry cancellations before placing any exit.
+        ask = sum(decimal(q.ask) for q in quotes) if all(q and q.valid(snap.now) for q in quotes) else None
+        if s.get("owner_addon_request"):
+            commands = self.owner_addon(snap, entry, ask)
+            if commands is not None:
+                return commands
+        # Keep the original limit after partial fills. Once an exit is due,
+        # confirm cancellation of the remainder before covering proved fills.
+        if (entry.status not in TERMINAL and remaining and ask is not None
+                and ask <= target_price(entry.average)):
+            s["entry_exit_pending"] = True
         cancel = []
-        target_reached = (s.get("addon_ref") and entry.filled and
-                          all(q and q.valid(snap.now) for q in quotes) and
-                          sum(decimal(q.ask) for q in quotes) <= target_price(entry.average))
         for order in self.entry_orders(snap.orders):
-            if order.status not in TERMINAL and (s["reason"] or target_reached
-                    or (order.ref == self.entry_ref and order.filled)):
+            if order.status not in TERMINAL and (s["reason"] or s.get("entry_exit_pending")):
                 cancel.append(Command("CANCEL", order.ref))
         if s["reason"] and s["target_ref"]:
             target = snap.orders[s["target_ref"]]
@@ -292,7 +332,9 @@ class Engine:
                 if s['target_ref'] and snap.orders[s['target_ref']].status not in TERMINAL:
                     return [Command('CANCEL', s['target_ref'])]
             elif s["target_ref"] is None:
-                ref = self.prefix + ":TARGET"
+                ref = self.initial_target_ref
+                if s.get("retired_target_ref"):
+                    ref += ":REPLACEMENT"
                 s["target_ref"] = ref
                 return [Command("SUBMIT", ref, "BUY", remaining, "LMT",
                                 str(target_price(entry.average)), "TARGET")]

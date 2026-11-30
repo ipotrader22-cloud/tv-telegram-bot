@@ -39,10 +39,11 @@ based on leg asks, and the eventual market execution may differ.
 At expiry-day 15:55 ET, irrespective of quote freshness, cancel the remaining
 entry and target, confirm termination, then close the execution-proven residual.
 An unfilled entry waits unchanged until this cancellation. No fill means no
-trade. First partial entry cancels its unfilled remainder; after confirmation
-and position synchronization the target covers actual final filled quantity
-at the actual weighted premium. No old research exits, MES hedge or second
-target are activated.
+trade. After a partial fill, keep the remaining size working at the original
+limit. A fresh ask at the profit target, confirmed Mayday, or the mandatory
+close initiates cancellation of any entry remainder. After cancellation and
+position reconciliation, cover the actual filled quantity using its weighted
+entry price. No old research exits or MES hedge are activated.
 
 ## Architecture and operation
 
@@ -98,8 +99,9 @@ copy with a different state directory to evade locks or ownership checks.
 - All-client visible orders and exact account/contract ownership checks.
   Exact refs and execution IDs distinguish fills. Position on BOTH legs must
   equal confirmed entry fills minus confirmed exit fills before market orders.
-- First partial entry cancels the remainder before target placement. Unknown
-  cancellation/acknowledgment stays blocked, never blindly resubmitted.
+- An entry remainder can work at its frozen price while a partial position is
+  monitored. A profit-target touch is retained through cancellation and
+  reconnect. Unknown acknowledgment stays blocked, with no blind resubmission.
 - Target fill during cancellation produces no reverse close. A partial target
   closes only its synchronized residual. Stale positions prevent submission.
 - One market close outstanding; at most two residual replacements after proven
@@ -447,14 +449,16 @@ total only for an already bound permanent ID, exact combo legs, matching
 frozen fields, and independent execution proof of the reported partial fill.
 An unexplained discrepancy still holds actions.
 
-The normal scheduled entry keeps its existing first-partial cancellation rule.
-An explicit one-time paper add-on can be journaled under a separate entry
-reference after verifying the original terminal fill, remaining position and
-same frozen limit. The coordinator sums independently proven quantities and
-weights entry credits across both references with a ten-lot cap. A pending
-add-on stays at its fixed limit. If Mayday or mandatory close is due, or
-fresh asks reach the buyback target, cancel before reconciling and submitting
-an exit for the actual position. Unknown acknowledgments are never replayed.
+The November 29 owner amendment keeps the scheduled remainder working after
+a partial fill. An explicit one-time paper add-on can also be journaled under
+a separate entry reference at the original limit. If a target already covers
+the partial position, prove it canceled and unfilled before adding. A target
+fill racing cancellation skips the add-on and protects only the residual.
+A skipped or expired request after a proven cancellation can restore a
+uniquely identified target. Never discard the retired target's fill evidence.
+The coordinator reconciles weighted entry credit and independently proven
+quantities across both entry references with a ten-lot cap. A pending add-on
+follows the same exit rules as the original entry.
 
 ### Journal finalization after a broker-confirmed exit
 

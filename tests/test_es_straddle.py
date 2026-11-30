@@ -55,13 +55,26 @@ class EngineTests(unittest.TestCase):
         self.assertEqual((cmd.action, cmd.quantity, cmd.price), ("BUY", 10, "44.00"))
         self.assertEqual(self.e.step(self.s), [])  # unknown target ack, no duplicate
 
-    def test_partial_entry_cancels_remainder_before_target(self):
+    def test_partial_entry_keeps_frozen_remainder_then_covers_full_fill(self):
         self.entry(4, "Submitted")
-        cmds = self.e.step(self.s)
-        self.assertEqual([(c.kind, c.ref) for c in cmds], [("CANCEL", self.e.entry_ref)])
-        self.entry(5, "Cancelled")  # another fill races cancellation
+        self.assertEqual(self.e.step(self.s), [])
+        self.assertEqual(self.e.state["entry_limit"], "50.50")
+        self.entry()
         cmd = self.e.step(self.s)[0]
-        self.assertEqual((cmd.quantity, cmd.reason), (5, "TARGET"))
+        self.assertEqual((cmd.quantity, cmd.reason), (10, "TARGET"))
+
+    def test_partial_entry_target_touch_latches_until_cancel_and_racing_fills(self):
+        self.entry(4, "Submitted")
+        t = self.s.now
+        self.s.call_quote = self.s.put_quote = Quote(D("21"), D("21.5"), t, t)
+        cmd, = self.e.step(self.s)
+        self.assertEqual((cmd.kind, cmd.ref), ("CANCEL", self.e.entry_ref))
+        self.s.call_quote = self.s.put_quote = None
+        restarted = Engine(self.e.plan, dict(self.e.state))
+        self.assertEqual(restarted.step(self.s), [cmd])
+        self.entry(5, "Cancelled")
+        buy, = restarted.step(self.s)
+        self.assertEqual((buy.quantity, buy.price, buy.reason), (5, "43.75", "TARGET"))
 
     def test_target_fill_done_without_extra_close(self):
         self.entry()
@@ -115,6 +128,63 @@ class EngineTests(unittest.TestCase):
         self.s.orders[ref] = Order(ref, "Cancelled")
         cmd, = self.e.step(self.s)
         self.assertEqual((cmd.reason, cmd.quantity), ("TARGET", 1))
+
+    def request_addon_against_working_target(self):
+        self.entry(2, "Cancelled")
+        target, = self.e.step(self.s)
+        self.s.orders[target.ref] = Order(target.ref, "Submitted")
+        self.e.state["owner_addon_request"] = {
+            "quantity": 8, "expires_at": (self.s.now + timedelta(seconds=90)).isoformat()}
+        t = self.s.now
+        self.s.call_quote = self.s.put_quote = Quote(D("25"), D("26"), t, t)
+        return target
+
+    def test_owner_addon_waits_for_cancel_then_covers_ten_at_new_target_ref(self):
+        target = self.request_addon_against_working_target()
+        cancel, = self.e.step(self.s)
+        self.assertEqual((cancel.kind, cancel.ref), ("CANCEL", target.ref))
+        self.s.orders[target.ref] = Order(target.ref, "PendingCancel")
+        self.assertEqual(self.e.step(self.s), [])
+        self.e = Engine(self.e.plan, dict(self.e.state))
+        self.s.orders[target.ref] = Order(target.ref, "Cancelled")
+        addon, = self.e.step(self.s)
+        self.assertEqual((addon.action, addon.quantity, addon.price), ("SELL", 8, "50.50"))
+        self.assertEqual(self.e.step(self.s), [])
+        self.assertEqual(self.e.state["blocked"], "ENTRY_ACK_UNKNOWN")
+        self.s.orders[addon.ref] = Order(addon.ref, "Filled", 8, D("50.50"))
+        self.s.call_position = self.s.put_position = -10
+        cover, = self.e.step(self.s)
+        self.assertEqual((cover.quantity, cover.price, cover.ref),
+                         (10, "43.75", target.ref + ":REPLACEMENT"))
+        self.fill_target()
+        self.assertEqual(self.e.step(self.s), [])
+        self.assertTrue(self.e.state["done"])
+
+    def test_target_fill_racing_addon_cancel_never_reenters(self):
+        self.request_addon_against_working_target()
+        self.e.step(self.s)
+        self.fill_target(qty=2)
+        self.assertEqual(self.e.step(self.s), [])
+        self.assertTrue(self.e.state["done"])
+        self.assertNotIn("addon_ref", self.e.state)
+
+    def test_partial_target_fill_racing_addon_cancel_reprotects_residual(self):
+        target = self.request_addon_against_working_target()
+        self.e.step(self.s)
+        self.fill_target(qty=1, status="Cancelled")
+        cover, = self.e.step(self.s)
+        self.assertEqual((cover.action, cover.quantity, cover.ref),
+                         ("BUY", 1, target.ref + ":REPLACEMENT"))
+        self.assertNotIn("addon_ref", self.e.state)
+
+    def test_stale_quotes_after_addon_target_cancel_restore_initial_coverage(self):
+        target = self.request_addon_against_working_target()
+        self.e.step(self.s)
+        self.s.orders[target.ref] = Order(target.ref, "Cancelled")
+        self.s.now += timedelta(seconds=6)
+        cover, = self.e.step(self.s)
+        self.assertEqual((cover.action, cover.quantity, cover.price), ("BUY", 2, "43.75"))
+        self.assertNotIn("addon_ref", self.e.state)
 
     def mayday(self):
         t = self.s.now
