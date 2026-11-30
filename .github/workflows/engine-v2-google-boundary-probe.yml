@@ -1,4 +1,4 @@
-name: Engine 2 Google daily end-date diagnostic
+name: Engine 2 Google universe coverage diagnostic
 on:
   push:
     branches: ['diagnostic/engine2-google-end-boundary-20261130']
@@ -6,32 +6,42 @@ on:
 permissions:
   contents: read
 jobs:
-  boundary:
+  coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Compare request end dates with unchanged completed-session filter
+      - name: Read-only strict coverage of every pinned symbol
         run: |
           node - <<'JS'
           const {createGoogleChartSource,decode}=require('./engine-v2/google-finance-chart-source.cjs');
+          const {boundedMap}=require('./engine-v2/bounded-map.cjs');
+          const {localET}=require('./engine-v2/market-data-adapter.cjs');
+          const symbols=require('./engine-v2/index-universe.cjs').indexUniverse().symbols;
           (async()=>{
-           for(const requestEnd of ['2026-11-30','2026-12-01','2026-12-02']){
+           const chunks=[];for(let i=0;i<symbols.length;i+=4)chunks.push(symbols.slice(i,i+4));
+           const results=await boundedMap(chunks,2,async tickers=>{
+            let tails=[];
             const fetchFn=async(url,opts)=>{
-             const body=new URLSearchParams(opts.body),rpc=JSON.parse(body.get('f.req')),args=JSON.parse(rpc[0][0][1]);
-             args[2][1]=requestEnd.split('-').map(Number);rpc[0][0][1]=JSON.stringify(args);body.set('f.req',JSON.stringify(rpc));
-             const res=await fetch(url,{...opts,body});
-             if(res.ok){const raw=decode(await res.clone().text());console.log(JSON.stringify({kind:'RAW_DAILY_TAIL',requestEnd,
-              series:raw[0]?.map(s=>({ticker:s[0]?.[0],last:s[3]?.flatMap(x=>x[2]||[]).slice(-2).map(x=>x[4])}))}));}
+             const res=await fetch(url,opts);
+             if(res.ok){const raw=decode(await res.clone().text());tails=(raw[0]||[]).map(s=>{
+              const rows=(s[3]||[]).flatMap(x=>x[2]||[]).filter(c=>localET(new Date(Date.parse(c[4])).toISOString()).date<='2026-11-30');
+              return {ticker:s[0]?.[0],observedSession:rows.length?localET(new Date(Date.parse(rows.at(-1)[4])).toISOString()).date:null,bars:rows.length};
+             });}
              return res;
             };
-            try{const rows=await createGoogleChartSource({fetchFn}).getDailyMany({tickers:['AAPL','ABNB','SPY','QQQ'],date:'2026-12-01'});
-             console.log(JSON.stringify({kind:'STRICT_FILTERED_RESULT',requestEnd,status:'PASS',symbols:rows.length,sourceSession:'2026-11-30'}));}
-            catch(e){console.log(JSON.stringify({kind:'STRICT_FILTERED_RESULT',requestEnd,status:'BLOCKED',reason:e.message,expectedSession:e.expectedSession,observedSession:e.observedSession}));}
-           }
-          })().catch(()=>{console.log('BOUNDARY_PROBE_FAILED');process.exitCode=1});
-          
+            try{const rows=await createGoogleChartSource({fetchFn,allowShortHistory:true,allowUnavailable:true}).getDailyMany({tickers,date:'2026-12-01'});
+             return {status:'PASS',certified:rows.filter(x=>!x.unavailable&&x.chart.timestamp.length>=200).length,
+              exclusions:rows.filter(x=>x.unavailable||x.chart.timestamp.length<200).map(x=>x.ticker)};}
+            catch(e){return {status:'BLOCKED',tickers,reason:e.message,expectedSession:e.expectedSession,observedSession:e.observedSession,
+             missing:tails.filter(s=>s.observedSession!=='2026-11-30')};}
+           });
+           console.log(JSON.stringify({kind:'FULL_UNIVERSE_DIAGNOSTIC',checkedAt:new Date().toISOString(),
+            requiredSymbols:symbols.length,passedGroups:results.filter(x=>x.status==='PASS').length,
+            certifiedSymbols:results.reduce((n,x)=>n+(x.certified||0),0),exclusions:results.flatMap(x=>x.exclusions||[]),
+            blockedGroups:results.filter(x=>x.status==='BLOCKED'),readOnly:true,writesPerformed:false,emailSent:false}));
+          })().catch(()=>{console.log('COVERAGE_PROBE_FAILED');process.exitCode=1});
           JS
