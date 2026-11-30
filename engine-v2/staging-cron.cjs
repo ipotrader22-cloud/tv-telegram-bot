@@ -108,8 +108,8 @@ async function runScheduled({env=process.env,clock=()=>new Date(),createWorker}=
   return result;
  }
 }
+module.exports={runScheduled,safePreopenFailure};
 if(require.main===module)(process.env.VIXALE_V2_PREOPEN_READINESS_DATE?
  require('./preopen-readiness.cjs').runReadiness({date:process.env.VIXALE_V2_PREOPEN_READINESS_DATE}):runScheduled()).then(result=>{
  console.log(JSON.stringify(result));process.exitCode=result.exitCode;
 });
-module.exports={runScheduled,safePreopenFailure};

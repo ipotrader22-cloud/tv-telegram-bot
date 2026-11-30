@@ -24,3 +24,9 @@ test('preflight rejects a future incomplete source session and all backdated req
   const r=await runReadiness({date,env,clock:()=>new Date(at),source:{getDailyMany:()=>assert.fail('no request')},readPrior:()=>assert.fail('no read')});assert.equal(r.status,'BLOCKED');assert.match(r.reason,/READINESS_(SESSION_NOT_COMPLETED|DATE_NOT_ALLOWED)/);
  }
 });
+
+test('cron readiness CLI rejects invalid diagnostic date with structured output and never falls through',()=>{
+ const {spawnSync}=require('node:child_process');
+ const r=spawnSync(process.execPath,[require.resolve('./staging-cron.cjs')],{encoding:'utf8',env:{...process.env,...env,VIXALE_V2_PREOPEN_READINESS_DATE:'2000-01-01',VIXALE_V2_SHADOW_DATABASE_URL:'invalid-private-value'}});
+ assert.equal(r.status,1);const report=JSON.parse(r.stdout.trim());assert.equal(report.reason,'READINESS_DATE_NOT_ALLOWED');assert.equal(report.writesPerformed,false);assert.ok(!r.stdout.includes('invalid-private-value'));
+});
