@@ -85,7 +85,7 @@ function parseSeries(raw,ticker,interval,{fromDate,throughDate,allowShortHistory
  return {ticker,exchange:identity[1],companyName:s[7],rows,sourceHash:digest(s),
   provider:'GOOGLE_FINANCE_CHART',interval};
 }
-function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=false,allowUnavailable=false}={}){
+function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=false,allowUnavailable=false,retryOptions,sourceCache}={}){
  async function query(tickers,{fromDate,throughDate,interval}={}){
   safeDate(fromDate);safeDate(throughDate);
   if(fromDate>throughDate||!['1day','1min'].includes(interval)||
@@ -100,11 +100,18 @@ function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=
   let response;
   for(const rpc of ['c2u4wc','AiCwsd']){
    const {url,body}=build(rpc);
-   try{response=await fetchFn(url,{method:'POST',headers:{
+   const request=async()=>{
+   let result;
+   try{result=await fetchFn(url,{method:'POST',headers:{
     'accept':'*/*','content-type':'application/x-www-form-urlencoded;charset=UTF-8',
     'origin':'https://www.google.com','referer':'https://www.google.com/finance/beta','x-same-domain':'1'
    },body,signal:AbortSignal.timeout(18000)});}
    catch{throw Error('GOOGLE_CHART_TRANSPORT_FAILED')}
+   // 403/429 retain the existing access restriction contract. Only 5xx retry.
+   if(result?.status>=500&&result.status<=599)throw Error('GOOGLE_CHART_UPSTREAM_UNAVAILABLE');
+   return result;
+   };
+   response=retryOptions?await require('./source-retry.cjs').sourceRetry(request,retryOptions):await request();
    if(response?.status===403||response?.status===429)
     throw Error('GOOGLE_CHART_ACCESS_RESTRICTED');
    if(response?.status===400&&rpc==='c2u4wc')continue;
@@ -133,12 +140,27 @@ function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=
   // Google daily-row object until all index members have been downloaded.
   // Output order, strict validation, hashes and source timestamps are unchanged.
   const results=await boundedMap(chunks,concurrency,async(group,index)=>{
+   const identity={version:1,date,sourceDate,first,group,allowShortHistory,allowUnavailable};
+   const cacheKey=require('./delayed-model-policy.cjs').hash(identity);
+   const cached=sourceCache?await sourceCache.get(date,cacheKey):null;
+   if(cached){
+    const {fingerprint,...payload}=cached;
+    const hash=require('./delayed-model-policy.cjs').hash;
+    if(hash(payload)!==fingerprint||hash(cached.identity)!==cacheKey||!Array.isArray(cached.mapped)||
+       cached.mapped.length!==group.length||cached.mapped.some((x,i)=>x.ticker!==group[i]))throw Error('GOOGLE_CHART_CHECKPOINT_INVALID');
+    if(onBatch){await onBatch(cached.mapped,index);return null;}
+    return cached.mapped;
+   }
    const series=await query(group,{fromDate:first,throughDate:sourceDate,interval:'1day'});
    const mapped=series.map(s=>{
    if(s.unavailable)return {ticker:s.ticker,exchange:s.exchange,unavailable:true,
     source:'GOOGLE_FINANCE_CHART_1DAY',rawHash:s.sourceHash};
-   if(s.rows.at(-1)?.date!==sourceDate||(!allowShortHistory&&s.rows.length<200))
-    throw Error('GOOGLE_CHART_DAILY_HISTORY_INCOMPLETE');
+   if(s.rows.at(-1)?.date!==sourceDate){
+    const error=Error('GOOGLE_CHART_DAILY_SESSION_MISSING');
+    error.expectedSession=sourceDate;error.observedSession=s.rows.at(-1)?.date||null;
+    throw error;
+   }
+   if(!allowShortHistory&&s.rows.length<200)throw Error('GOOGLE_CHART_DAILY_HISTORY_INCOMPLETE');
    const ts=s.rows.map(c=>Date.parse(c.start)/1000);
    const names=s.rows.map(c=>c.date);
    if(new Set(names).size!==names.length)throw Error('GOOGLE_CHART_DUPLICATE_BAR');
@@ -154,7 +176,12 @@ function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=
    });
    // Await processing before admitting another chunk. The consumer must not
    // retain raw chart payloads; boundedMap still propagates its failures.
-   if(onBatch){await onBatch(mapped,index);return null;}
+   if(onBatch)await onBatch(mapped,index);
+   if(sourceCache){
+    const payload={identity,mapped};
+    await sourceCache.put(date,cacheKey,{...payload,fingerprint:require('./delayed-model-policy.cjs').hash(payload)});
+   }
+   if(onBatch)return null;
    return mapped;
   });
   return onBatch?undefined:results.flat();

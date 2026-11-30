@@ -8,7 +8,7 @@ const {createYahooMinuteProvider}=require('./yahoo-minute-fallback.cjs');
 const {createTargetWindowProvider}=require('./target-window-provider.cjs');
 const {createGoogleChartSource}=require('./google-finance-chart-source.cjs');
 const {SECTOR_BENCHMARKS}=require('./index-universe.cjs');
-function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=()=>new Date(),completedSessionOnly=false,sourcePolicy='YAHOO'}={}){
+function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=()=>new Date(),completedSessionOnly=false,sourcePolicy='YAHOO',retryOptions,sourceCache}={}){
  if(!['YAHOO','GOOGLE'].includes(sourcePolicy))throw Error('RESEARCH_PROVIDER_POLICY_INVALID');
  const configured=parseV2Universe(universeCsv),allCandidates=configured.candidates;
  sectorByTicker=configured.sectorByTicker||sectorByTicker;
@@ -23,7 +23,7 @@ function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=(
    // admitted. Preserve manifest order even when bounded requests complete
    // out of order. The raw per-candle source hashes still attest full history.
    const chunks=[];
-   await createGoogleChartSource({fetchFn,concurrency:configured.membership?4:1,
+   await createGoogleChartSource({fetchFn,retryOptions,sourceCache,concurrency:configured.membership?4:1,
     allowShortHistory:!!configured.membership,allowUnavailable:!!configured.membership})
     .getDailyMany({tickers:symbols,date,onBatch:(sourced,index)=>{
      const groupData=[],groupExclusions=[];

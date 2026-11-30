@@ -24,9 +24,14 @@ function createPipelineStore({url,clientFactory=opts=>new Client(opts)}={}){
     if(!lock.rows[0].locked)return {status:'BUSY',published:false};locked=true;
     await db.query('CREATE SCHEMA IF NOT EXISTS vixale_v2');await db.query(DDL);
     await db.query('CREATE TABLE IF NOT EXISTS vixale_v2.preopen_preparations(session_date date PRIMARY KEY, artifact jsonb NOT NULL)');
+    await db.query('CREATE TABLE IF NOT EXISTS vixale_v2.preopen_source_cache(session_date date NOT NULL, cache_key text NOT NULL, artifact jsonb NOT NULL, PRIMARY KEY(session_date,cache_key))');
     const guard=async()=>{if(lost)throw Error('PIPELINE_LOCK_CONNECTION_LOST');await db.query('SELECT 1')};
     const repo={
      guard,
+     sourceCache:{
+      async get(date,key){await guard();return decodeEvidence((await db.query('SELECT artifact FROM vixale_v2.preopen_source_cache WHERE session_date=$1 AND cache_key=$2',[date,key])).rows[0]?.artifact)||null},
+      async put(date,key,artifact){await guard();await db.query('INSERT INTO vixale_v2.preopen_source_cache(session_date,cache_key,artifact) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING',[date,key,JSON.stringify(encodeEvidence(artifact))])}
+     },
      async getPrepared(date){await guard();return decodeEvidence((await db.query('SELECT artifact FROM vixale_v2.preopen_preparations WHERE session_date=$1',[date])).rows[0]?.artifact)||null},
      async savePrepared(p){const {fingerprint,...payload}=p;const {POLICY,hash}=require('./delayed-model-policy.cjs');if(p.policy!==POLICY||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||fingerprint!==hash(payload))throw Error('PREOPEN_HASH_MISMATCH');await guard();await db.query('INSERT INTO vixale_v2.preopen_preparations(session_date,artifact) VALUES($1,$2::jsonb) ON CONFLICT(session_date) DO NOTHING',[p.date,JSON.stringify(encodeEvidence(p))]);const old=await repo.getPrepared(p.date);if(old.fingerprint!==p.fingerprint)throw Error('PREOPEN_IMMUTABLE_CONFLICT');return old},
      async get(date){await guard();return (await db.query('SELECT artifact,state FROM vixale_v2.staging_pipeline WHERE session_date=$1',[date])).rows[0]||null},

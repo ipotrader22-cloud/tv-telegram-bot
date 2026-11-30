@@ -40,7 +40,12 @@ function createStagingWorker({env=process.env,url,clock=()=>new Date(),fetcher=f
      assertUniverseConfiguration(cached,env);
      return {status:'PREOPEN_PREPARED'};
     }
-    const p=await require('./preopen-preparation.cjs').preparePreopen({date,url,env,clock,fetchFn:fetcher});
+    const p=await require('./preopen-preparation.cjs').preparePreopen({date,url,env,clock,fetchFn:fetcher,sourceCache:journal.sourceCache});
+    // Recheck completion time before the durable write; never save a late
+    // collection as if it were frozen before the regular-session opening.
+    require('./delayed-model-policy.cjs').validatePrepared(p,{date,
+     previous:await require('./clean-ledger.cjs').readLastCleanState({url}),now:clock().toISOString()});
+    if(require('./market-data-adapter.cjs').localET(clock().toISOString()).minute>=570)throw Error('OUTSIDE_PREOPEN_WINDOW');
     await journal.savePrepared(p);return {status:'PREOPEN_PREPARED'};
    });
   },

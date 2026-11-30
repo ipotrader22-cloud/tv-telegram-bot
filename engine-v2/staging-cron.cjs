@@ -11,6 +11,10 @@ function safePreopenFailure(error) {
  if(['RESEARCH_SYMBOL_MISMATCH','COMPANY_IDENTITY_UNVERIFIED','RESEARCH_SECTOR_MAPPING_INCOMPLETE'].includes(message))
   return 'STAGING_RESEARCH_EVIDENCE_INVALID';
  if(message==='GOOGLE_CHART_ACCESS_RESTRICTED')return 'STAGING_GOOGLE_CHART_UNAVAILABLE';
+ if(message==='GOOGLE_CHART_DAILY_SESSION_MISSING')return 'STAGING_GOOGLE_DAILY_SESSION_MISSING';
+ if(message==='GOOGLE_CHART_DAILY_HISTORY_INCOMPLETE')return 'STAGING_MODEL_EVIDENCE_INCOMPLETE';
+ if(['GOOGLE_CHART_TRANSPORT_FAILED','GOOGLE_CHART_UPSTREAM_UNAVAILABLE'].includes(message))return 'STAGING_GOOGLE_CHART_TEMPORARILY_UNAVAILABLE';
+ if(['GOOGLE_CHART_RESPONSE_INVALID','GOOGLE_CHART_CANDLE_INVALID','GOOGLE_CHART_SYMBOL_UNVERIFIED','GOOGLE_CHART_CHECKPOINT_INVALID'].includes(message))return 'STAGING_RESEARCH_EVIDENCE_INVALID';
  if(message==='PREOPEN_TRIGGER_PROVIDER_FAILED'||/^YAHOO_MINUTE_DATA_HTTP_\d{3}$/.test(message))
   return 'STAGING_MINUTE_SOURCE_UNAVAILABLE';
  if(message==='BENCHMARK_OR_STOCK_SESSION_INCOMPLETE'||message==='Missing completed-session history')
@@ -49,7 +53,7 @@ async function runScheduled({env=process.env,clock=()=>new Date(),createWorker}=
   if(!session.isTradingDay)return done('SKIPPED','NYSE_CLOSED',0);
   // Both UTC hours are scheduled; only the actual 10am ET hour proceeds.
   // New decisions remain bounded to 10:00–10:05 by the pipeline itself.
-  const preopen=['DELAYED_0940_MODEL_V1','GOOGLE_LATEST_1000_MODEL_V1'].includes(env.VIXALE_V2_STAGING_PRICE_POLICY)&&et.minute<570;
+  const preopen=['DELAYED_0940_MODEL_V1','GOOGLE_LATEST_1000_MODEL_V1'].includes(env.VIXALE_V2_STAGING_PRICE_POLICY)&&et.minute>=420&&et.minute<568;
   if(!preopen&&(et.minute<600||et.minute>620))return done('SKIPPED','OUTSIDE_STAGING_RETRY_WINDOW',0);
   phase='WORKER_INITIALIZATION';
   const worker=(createWorker||require('./staging-worker.cjs').createStagingWorker)({env,url,clock});
@@ -95,7 +99,13 @@ async function runScheduled({env=process.env,clock=()=>new Date(),createWorker}=
    WORKER_INITIALIZATION:'STAGING_WORKER_INITIALIZATION_FAILED',
    WORKER_CONFIGURATION:'STAGING_WORKER_CONFIGURATION_FAILED',
    PREOPEN_PREPARATION:'PREOPEN_PREPARATION_FAILED',MORNING_REVIEW:'MORNING_REVIEW_FAILED'};
-  return done('BLOCKED',phase==='PREOPEN_PREPARATION'?safePreopenFailure(error):reasons[phase]||'STAGING_RUN_FAILED',1);
+  const result=done('BLOCKED',phase==='PREOPEN_PREPARATION'?safePreopenFailure(error):reasons[phase]||'STAGING_RUN_FAILED',1);
+  if(result.reason==='STAGING_GOOGLE_DAILY_SESSION_MISSING'){
+   const valid=v=>typeof v==='string'&&/^20\d\d-\d\d-\d\d$/.test(v);
+   if(valid(error.expectedSession))result.expectedSession=error.expectedSession;
+   if(valid(error.observedSession))result.observedSession=error.observedSession;
+  }
+  return result;
  }
 }
 if(require.main===module)runScheduled().then(result=>{

@@ -39,18 +39,22 @@ async function preopenStage(work,unknownReason){
    'HOLDING_OUTSIDE_RESEARCH_UNIVERSE','HOLDING_SCAN_START_MISSING',
    'PREOPEN_TRIGGER_PROVIDER_FAILED','RESEARCH_SYMBOL_MISMATCH',
    'COMPANY_IDENTITY_UNVERIFIED','RESEARCH_SECTOR_MAPPING_INCOMPLETE',
-   'Missing completed-session history']);
+   'Missing completed-session history','OUTSIDE_PREOPEN_WINDOW',
+   'GOOGLE_CHART_DAILY_SESSION_MISSING','GOOGLE_CHART_DAILY_HISTORY_INCOMPLETE',
+   'GOOGLE_CHART_TRANSPORT_FAILED','GOOGLE_CHART_UPSTREAM_UNAVAILABLE',
+   'GOOGLE_CHART_ACCESS_RESTRICTED','GOOGLE_CHART_RESPONSE_INVALID',
+   'GOOGLE_CHART_CANDLE_INVALID','GOOGLE_CHART_SYMBOL_UNVERIFIED','GOOGLE_CHART_CHECKPOINT_INVALID']);
   if(known.has(reason)||/^RESEARCH_OHLCV_HTTP_\d{3}$/.test(reason))throw error;
   throw Error(unknownReason);
  }
 }
-async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,getPrior=readLastCleanState}){
+async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,getPrior=readLastCleanState,sourceCache}){
  const started=clock().toISOString(),et=localET(started);
- if(et.date!==date||et.minute>=570||!sessionEvidence(date).isTradingDay)throw Error('OUTSIDE_PREOPEN_WINDOW');
+ if(et.date!==date||et.minute>=568||!sessionEvidence(date).isTradingDay)throw Error('OUTSIDE_PREOPEN_WINDOW');
  const google=env?.VIXALE_V2_STAGING_PRICE_POLICY===require('./google-quote-provider.cjs').GOOGLE_POLICY;
  const previous=await preopenStage(()=>getPrior({url}),'PREOPEN_LEDGER_READ_FAILED'),sourceSession=previousSession(date),s=sessionEvidence(sourceSession),hm=s.closeEt.split(':').map(Number),through=etTime(sourceSession,hm[0]*60+hm[1]);
  if(previous&&previous.date>=date)throw Error('PREOPEN_ALREADY_REVIEWED');
- const runtime=createResearchRuntime({universeCsv:env.VIXALE_V2_RESEARCH_UNIVERSE,sectorByTicker:JSON.parse(env.VIXALE_V2_RESEARCH_SECTORS_JSON),fetchFn,clock,completedSessionOnly:true,sourcePolicy:google?'GOOGLE':'YAHOO'});
+ const runtime=createResearchRuntime({universeCsv:env.VIXALE_V2_RESEARCH_UNIVERSE,sectorByTicker:JSON.parse(env.VIXALE_V2_RESEARCH_SECTORS_JSON),fetchFn,clock,completedSessionOnly:true,sourcePolicy:google?'GOOGLE':'YAHOO',retryOptions:{clock,deadline:etTime(date,568)},sourceCache});
  const providers=await preopenStage(()=>runtime({date}),'PREOPEN_RESEARCH_COLLECTION_FAILED');
  const batch=await preopenStage(()=>providers.researchProvider.getBatch({date,runAt:clock().toISOString(),session:sessionEvidence(date)}),'PREOPEN_RESEARCH_CERTIFICATION_FAILED'),exits=[];
  for(const position of previous?.active||[]){

@@ -1,0 +1,64 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {sourceRetry}=require('./source-retry.cjs');
+const {createGoogleChartSource}=require('./google-finance-chart-source.cjs');
+const {runScheduled}=require('./staging-cron.cjs');
+const {preparePreopen}=require('./preopen-preparation.cjs');
+const {previousSession}=require('../scripts/swing-market-calendar');
+const env={VIXALE_V2_SHADOW_MODE:'READ_ONLY',VIXALE_V2_SHADOW_DATABASE_URL:'postgres://localhost/vixale_engine_v2_shadow_20990101',VIXALE_V2_STAGING_PRICE_POLICY:'GOOGLE_LATEST_1000_MODEL_V1'};
+function daily(date){
+ const dates=[];let d=previousSession(date);
+ for(let i=0;i<200;i++){dates.unshift(d+'T16:00:00-05:00');d=previousSession(d)}
+ return dates.map(t=>[100,101,102,99,t,1000]);
+}
+// Provider envelope matches the real batchexecute response shape.
+function chartResponse(rows){return {ok:true,status:200,text:async()=>")]}'\n"+JSON.stringify([['wrb.fr','c2u4wc',JSON.stringify([[[['AAPL','NASDAQ'],null,null,[[null,null,rows]],null,null,null,'Apple Inc.',86400]]])]])};}
+test('same Google request recovers from 503 and transport failure without discarding validated history',async()=>{
+ let calls=0;const delays=[];
+ const source=createGoogleChartSource({retryOptions:{sleep:async ms=>delays.push(ms)},fetchFn:async()=>{
+  calls++;if(calls===1)return {ok:false,status:503};if(calls===2)throw Error('private transport details');
+  return chartResponse(daily('2026-11-30'));
+ }});
+ const result=await source.getDailyMany({tickers:['AAPL'],date:'2026-11-30'});
+ assert.equal(result[0].chart.timestamp.length,200);assert.equal(calls,3);assert.deepEqual(delays,[1000,2000]);
+});
+test('missing Nov 27 daily session stays blocked with expected/observed dates, no stale fallback or retry',async()=>{
+ let calls=0;
+ const source=createGoogleChartSource({fetchFn:async()=>{calls++;return chartResponse(daily('2026-11-27'));}});
+ await assert.rejects(source.getDailyMany({tickers:['AAPL'],date:'2026-11-30'}),e=>{
+  assert.equal(e.message,'GOOGLE_CHART_DAILY_SESSION_MISSING');assert.equal(e.expectedSession,'2026-11-27');assert.equal(e.observedSession,'2026-11-25');return true;
+ });assert.equal(calls,1);
+ const error=Object.assign(Error('GOOGLE_CHART_DAILY_SESSION_MISSING'),{expectedSession:'2026-11-27',observedSession:'2026-11-25'});
+ const result=await runScheduled({env,clock:()=>new Date('2026-11-30T14:27:00Z'),createWorker:()=>({status:()=>({enabled:true,missing:[]}),prepare:async()=>{throw error},tick:()=>assert.fail('no decision without preparation')})});
+ assert.equal(result.reason,'STAGING_GOOGLE_DAILY_SESSION_MISSING');assert.equal(result.expectedSession,'2026-11-27');assert.equal(result.observedSession,'2026-11-25');
+});
+test('retry cap, access/semantic rejection and actual clock deadline are enforced',async()=>{
+ let calls=0;
+ await assert.rejects(sourceRetry(async()=>{calls++;throw Error('GOOGLE_CHART_TRANSPORT_FAILED')},{sleep:async()=>{}}),/TRANSPORT_FAILED/);assert.equal(calls,4);
+ for(const message of ['GOOGLE_CHART_ACCESS_RESTRICTED','GOOGLE_CHART_DAILY_SESSION_MISSING','GOOGLE_CHART_CANDLE_INVALID']){
+  calls=0;await assert.rejects(sourceRetry(async()=>{calls++;throw Error(message)},{sleep:()=>assert.fail('must not retry')}));assert.equal(calls,1);
+ }
+ let now=Date.parse('2026-11-30T14:27:59.500Z');calls=0;
+ await assert.rejects(sourceRetry(async()=>{calls++;throw Error('GOOGLE_CHART_TRANSPORT_FAILED')},{clock:()=>new Date(now),deadline:'2026-11-30T14:28:00Z',sleep:()=>assert.fail('deadline wait')}),/OUTSIDE_PREOPEN_WINDOW/);assert.equal(calls,1);
+});
+test('certified group checkpoint survives restart, stays date-bound and rejects corrupted content',async()=>{
+ const cache=new Map();let calls=0;
+ const sourceCache={get:async(d,k)=>cache.get(d+'|'+k),put:async(d,k,v)=>cache.set(d+'|'+k,structuredClone(v))};
+ const opts={sourceCache,fetchFn:async()=>{calls++;return chartResponse(daily('2026-11-30'));}};
+ const first=await createGoogleChartSource(opts).getDailyMany({tickers:['AAPL'],date:'2026-11-30'});
+ const resumed=await createGoogleChartSource({...opts,fetchFn:()=>assert.fail('must reuse certified source')}).getDailyMany({tickers:['AAPL'],date:'2026-11-30'});
+ assert.deepEqual(resumed,first);assert.equal(calls,1);
+ await assert.rejects(createGoogleChartSource({...opts,fetchFn:async()=>({ok:false,status:403})}).getDailyMany({tickers:['AAPL'],date:'2026-12-01'}),/ACCESS_RESTRICTED/);
+ const entry=[...cache.values()][0];entry.mapped[0].chart.timestamp.pop();
+ await assert.rejects(createGoogleChartSource(opts).getDailyMany({tickers:['AAPL'],date:'2026-11-30'}),/CHECKPOINT_INVALID/);
+});
+test('Dec 1 readiness uses Nov 30 completed session and continuous final preopen minutes; no late synthesis',async()=>{
+ const {sessionEvidence}=require('./nyse-session-adapter.cjs');assert.equal(sessionEvidence('2026-12-01').isTradingDay,true);assert.equal(previousSession('2026-12-01'),'2026-11-30');
+ for(const at of ['2026-11-30T14:21:00Z','2026-12-01T14:27:00Z','2026-07-01T13:27:00Z']){
+  const result=await runScheduled({env,clock:()=>new Date(at),createWorker:()=>({status:()=>({enabled:true,missing:[]}),prepare:async()=>({status:'PREOPEN_PREPARED'}),tick:()=>assert.fail('no morning tick')})});assert.equal(result.status,'PREOPEN_PREPARED');
+ }
+ for(const at of ['2026-12-01T11:59:00Z','2026-12-01T14:28:00Z','2026-12-01T14:29:00Z','2026-12-01T14:30:00Z']){
+  const result=await runScheduled({env,clock:()=>new Date(at),createWorker:()=>assert.fail('outside start window')});assert.equal(result.status,'SKIPPED');
+ }
+ await assert.rejects(preparePreopen({date:'2026-12-01',env,clock:()=>new Date('2026-12-01T14:28:00Z'),getPrior:()=>assert.fail('no late DB research'),fetchFn:()=>assert.fail('no late collection')}),/OUTSIDE_PREOPEN_WINDOW/);
+});
