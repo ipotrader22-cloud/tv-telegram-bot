@@ -1,0 +1,25 @@
+name: Engine 2 completed-source recovery probe
+on:
+  push:
+    branches: ['fix/engine2-authorized-preopen-rollout']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix engine-v2 --no-save --no-package-lock pg@8
+      - name: Check completed daily Google evidence without credentials or financial writes
+        env:
+          VIXALE_V2_SHADOW_MODE: READ_ONLY
+          VIXALE_V2_STAGING_PRICE_POLICY: GOOGLE_LATEST_1000_MODEL_V1
+          VIXALE_V2_RESEARCH_UNIVERSE: SP500_NASDAQ100_V1
+          VIXALE_V2_PREOPEN_READINESS_DATE: '2026-12-01'
+          VIXALE_V2_READINESS_SOURCE_ONLY: YES
+        run: node engine-v2/preopen-readiness.cjs
