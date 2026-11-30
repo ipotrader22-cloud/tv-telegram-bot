@@ -1,3 +1,15 @@
+## November 30, 2026 — Preopen provider gap and bounded recovery
+
+Handbook update required: YES. See [incident and recovery contract](ENGINE2_PREOPEN_RECOVERY_20261130.md).
+The missing November 27 Google completed daily candles caused repeated collection
+failure, followed by missing preparation and the correctly enforced decision
+deadline. Do not backdate or loosen completeness to force a successful review.
+Same-request transient retries, date/config-bound certified-group checkpoints,
+explicit safe source-session diagnostics and continuous preopen scheduling improve
+recovery without changing research, sources, model rules or the email outbox.
+Deploy only the isolated cron after exact-head CI; production website stays unchanged.
+Full real source coverage remains a separate readiness requirement.
+
 ## November 24, 2026 — Branch-specific repository instruction rollout
 
 Handbook update required: YES. Synchronize the common operating instructions
