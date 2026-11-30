@@ -1,5 +1,19 @@
 ## November 30, 2026 — Owner-authorized working writer rollout
 
+Verified runtime: `8bba354136e32f4267dd71739e685e9dfdbc658c`, working cron deployment
+`dep-dc6vi6l9fdbs73em4rcg` LIVE; temporary readiness selector cleared.
+Exact-head CI passed 552 tests plus five constrained-memory tests with no skips.
+Read-only hosted preflight reached PostgreSQL (November 27 prior state, ten lots)
+but December 1 remains BLOCKED: the 17:31 ET full 532-symbol diagnostic found 193
+missing November 30 daily bars, including sector benchmarks. Carried-history and
+other later real-data gates were not certified. Normal off-window execution
+safely skipped; no late financial review or email was requested.
+The live cron schedule is still `0-20 12-15 * * 1-5`. Its required correction to
+`* 11-15 * * 1-5` needs one manual Render Schedule edit: this connector cannot
+update existing schedules and no browser/executor is available. Keep all other
+service settings. See the [current incident record](ENGINE2_PREOPEN_RECOVERY_20261130.md)
+for exact run/deploy links, source diagnostics, remaining actions and rollback.
+
 The owner explicitly authorized completing the source repair and promoting the
 verified Engine 2 fix and corrected preopen schedule to the working cron. This
 supersedes the earlier no-production boundary for this narrow Engine 2 task only.
@@ -25,9 +39,10 @@ Same-request transient retries, date/config-bound certified-group checkpoints,
 explicit safe source-session diagnostics and continuous preopen scheduling improve
 recovery without changing research, sources, model rules or the email outbox.
 The existing cron feeds a workbook consumed by production: do not deploy this
-repair there under a no-production instruction. Final validation is on a separate
-credential-free synthetic service; the original working cron runtime/schedule
-were restored. See the linked incident record for exact CI/deploy evidence.
+repair there under a no-production instruction. The initial isolated validation
+used a separate credential-free synthetic service, and the original working cron
+was restored at that stage. The later explicit authorization and current deployed
+state are recorded above; see the incident record for exact CI/deploy evidence.
 Full real source coverage remains a separate readiness requirement.
 The 09:28 request-start guard also covers news and carried-lot minute sources,
 not only daily OHLCV retries; collection crossing the boundary cannot start

@@ -1,5 +1,96 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## Current status — owner-authorized rollout, 17:34 ET
+
+The owner's later explicit “I authorize this” authorizes the narrow Engine 2
+working-writer rollout and schedule correction discussed after the initial
+isolated validation. It supersedes the initial no-production boundary only for
+this repair. It does not authorize website main, broker orders, a replacement
+provider, changed strategy rules or backdated financial events.
+
+**Recovery code is deployed; December 1 readiness remains BLOCKED.** The working
+cron is LIVE at `8bba354136e32f4267dd71739e685e9dfdbc658c`, deployment
+`dep-dc6vi6l9fdbs73em4rcg` (22:31:34 UTC). The temporary read-only preflight
+selector is cleared, and a normal off-window run
+`crn-dbdknsl9fdbs73bfloi0-1796077946` ended successfully. The preceding normal
+verification emitted `SKIPPED / OUTSIDE_STAGING_RETRY_WINDOW`, exit 0.
+No late preparation, decision, publication or email was requested.
+
+PR [#440](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/440)
+merged the approved recovery/deadline work plus a read-only readiness CLI.
+Its exact tested head `77f334a757b181ca2afc5bc9f8800a4fff90c38d` passed
+[CI 46526252696](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/46526252696):
+552 tests, zero failed/skipped, disposable PostgreSQL 16; five additional
+constrained-memory index tests also passed. The credential-free Render
+validation service retains its verified 43-test synthetic PASS receipt.
+
+### Remaining configuration action
+
+The live working cron still has `0-20 12-15 * * 1-5` UTC. Change **only Schedule**
+to `* 11-15 * * 1-5` in
+[the existing cron settings](https://dashboard.render.com/cron/crn-dbdknsl9fdbs73bfloi0/settings)
+and save. Preserve its branch, commands, tier, credentials and auto-deploy OFF.
+The exposed Render connector can deploy, run and edit environment variables but
+cannot edit an existing cron's schedule; the execution/browser environment is
+unavailable. No duplicate scheduler, public database access or replacement service
+was created to work around that capability limit. Verify the actual service
+schedule after saving; repository YAML is not evidence of live configuration.
+
+### Real-source readiness evidence
+
+At 17:29 ET a read-only run inside the actual cron read PostgreSQL successfully:
+last clean date November 27, ten held positions. December 1 requires November 30
+completed daily bars. It blocked in DAILY with
+`STAGING_GOOGLE_DAILY_SESSION_MISSING` (expected November 30, observed November 27),
+before carried-history certification. It performed no writes or email sends.
+Hosted carried-lot/news/current-opening checks therefore remain unverified.
+
+A separate [read-only full-universe diagnostic](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/46527826867)
+examined all 532 pinned symbols at 17:31:26 ET. It found 193 symbols without
+November 30 daily bars: 113 ended November 27 and 80 ended November 25. Missing
+benchmarks included XLK, XLY, XLP and XLB. Of 133 four-symbol groups, 111 blocked;
+22 passed, certifying 87 symbols and recording one existing unscored exclusion
+(SPCX). Passing members in rejected groups are not counted as certified.
+This is a diagnostic coverage result, not a completed financial preparation.
+
+An [end-date comparison](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/46528103312)
+tested actual blocking symbols ABBV, ADBE, XLK and XLY with request ends
+November 30, December 1 and December 2 while retaining the November 30 parser
+cutoff. All three strict results blocked; ABBV and XLY remained stale for every
+bound. ADBE/XLK availability varied during these checks. The evidence does not
+support fixing the incident by broadly extending request bounds or certifying
+stale candles. Earlier four-symbol success was not full-universe readiness.
+
+Existing recovery may resume once authentic required data is available within
+the approved time gates. Neither deployment, the proposed schedule nor synthetic
+PASS repairs unavailable upstream candles. A provider/price-policy replacement
+requires its own concrete reviewed proposal and owner authorization; none was
+activated. Do not shrink the universe, treat missing research as a score, use
+stale daily bars, reconstruct unverified daily volume, or create November 30
+decisions after the gate.
+
+### Completion record
+
+| Field | Verified result |
+|---|---|
+| Branch / remote | `engine-v2-shadow-foundation-20261016` on GitHub |
+| Runtime commit | `8bba354136e32f4267dd71739e685e9dfdbc658c` |
+| Pull request | #440 merged into Engine 2 foundation; website main untouched |
+| Runtime files | source-retry.cjs; Google chart source; preopen preparation; research runtime; pipeline store; worker; cron; read-only readiness CLI; tests and scoped workflows |
+| Checks | 552 + 5 CI tests PASS; isolated hosted synthetic 43 PASS; real-source preflight BLOCKED |
+| Handbook update required | YES; synchronized with this record |
+| Production-connected Engine 2 code changed | YES, after explicit authorization; no financial history rewritten |
+| Merged to main | NO |
+| Deployment triggered | YES; exact working-writer SHA verified LIVE |
+| Current scheduler | Original schedule; single-field manual correction still required |
+| Rollback | Redeploy compatible preceding `653255a97d59a482bf96af3752c030ea02a25a94`, retaining all financial/source-cache/outbox records; clear temporary readiness flag; restore prior schedule if needed |
+
+## Initial isolated scope and earlier verification
+
+The dated evidence below describes the initial boundary before the later explicit
+working-writer authorization. Its original rollback statements are historical,
+not the current deployed state.
+
 Scope: isolated development and synthetic validation only. The existing Engine 2
 writer feeds a workbook already consumed by production; its staging/shadow name
 does not make it an isolated target. Do not deploy this repair to that writer
