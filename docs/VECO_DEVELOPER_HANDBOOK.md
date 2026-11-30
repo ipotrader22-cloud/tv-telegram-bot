@@ -9,6 +9,9 @@ explicit safe source-session diagnostics and continuous preopen scheduling impro
 recovery without changing research, sources, model rules or the email outbox.
 Deploy only the isolated cron after exact-head CI; production website stays unchanged.
 Full real source coverage remains a separate readiness requirement.
+The 09:28 request-start guard also covers news and carried-lot minute sources,
+not only daily OHLCV retries; collection crossing the boundary cannot start
+another provider request. The final preparation still must complete before 09:30.
 
 ## November 24, 2026 — Branch-specific repository instruction rollout
 

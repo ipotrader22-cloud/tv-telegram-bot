@@ -51,10 +51,15 @@ async function preopenStage(work,unknownReason){
 async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,getPrior=readLastCleanState,sourceCache}){
  const started=clock().toISOString(),et=localET(started);
  if(et.date!==date||et.minute>=568||!sessionEvidence(date).isTradingDay)throw Error('OUTSIDE_PREOPEN_WINDOW');
+ const guardedFetch=async(...args)=>{
+  const current=localET(clock().toISOString());
+  if(current.date!==date||current.minute>=568)throw Error('OUTSIDE_PREOPEN_WINDOW');
+  return fetchFn(...args);
+ };
  const google=env?.VIXALE_V2_STAGING_PRICE_POLICY===require('./google-quote-provider.cjs').GOOGLE_POLICY;
  const previous=await preopenStage(()=>getPrior({url}),'PREOPEN_LEDGER_READ_FAILED'),sourceSession=previousSession(date),s=sessionEvidence(sourceSession),hm=s.closeEt.split(':').map(Number),through=etTime(sourceSession,hm[0]*60+hm[1]);
  if(previous&&previous.date>=date)throw Error('PREOPEN_ALREADY_REVIEWED');
- const runtime=createResearchRuntime({universeCsv:env.VIXALE_V2_RESEARCH_UNIVERSE,sectorByTicker:JSON.parse(env.VIXALE_V2_RESEARCH_SECTORS_JSON),fetchFn,clock,completedSessionOnly:true,sourcePolicy:google?'GOOGLE':'YAHOO',retryOptions:{clock,deadline:etTime(date,568)},sourceCache});
+ const runtime=createResearchRuntime({universeCsv:env.VIXALE_V2_RESEARCH_UNIVERSE,sectorByTicker:JSON.parse(env.VIXALE_V2_RESEARCH_SECTORS_JSON),fetchFn:guardedFetch,clock,completedSessionOnly:true,sourcePolicy:google?'GOOGLE':'YAHOO',retryOptions:{clock,deadline:etTime(date,568)},sourceCache});
  const providers=await preopenStage(()=>runtime({date}),'PREOPEN_RESEARCH_COLLECTION_FAILED');
  const batch=await preopenStage(()=>providers.researchProvider.getBatch({date,runAt:clock().toISOString(),session:sessionEvidence(date)}),'PREOPEN_RESEARCH_CERTIFICATION_FAILED'),exits=[];
  for(const position of previous?.active||[]){
@@ -72,7 +77,7 @@ async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,g
     const request={position,through,dailyBars:daily.bars,dailyEvidence:daily};
     try{return googleHistoricalExit({...request,bars:[]})}
     catch(error){if(error.message!=='GOOGLE_MINUTE_COVERAGE_GAP')throw error}
-    const minutes=await createGoogleChartSource({fetchFn}).getMinuteHistory({
+    const minutes=await createGoogleChartSource({fetchFn:guardedFetch}).getMinuteHistory({
      ticker:position.ticker,fromDate:localET(from).date,throughDate:sourceSession
     });
     return googleHistoricalExit({...request,bars:minutes.bars});
@@ -80,7 +85,7 @@ async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,g
    // Legacy Yahoo path remains isolated; only Google policy avoids it.
    const requestStart=Date.parse(from)-60000;
    const u='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(position.ticker)+'?interval=1m&period1='+Math.floor(requestStart/1000)+'&period2='+Math.ceil(Date.parse(through)/1000);
-   const res=await fetchFn(u,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)});
+   const res=await guardedFetch(u,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)});
    if(!res.ok)throw Error('PREOPEN_TRIGGER_PROVIDER_FAILED');
    return exitEvidence(await res.json(),{position,through});
   },'PREOPEN_CARRIED_MINUTE_EVIDENCE_FAILED');
