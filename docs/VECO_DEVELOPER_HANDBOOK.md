@@ -7,7 +7,10 @@ deadline. Do not backdate or loosen completeness to force a successful review.
 Same-request transient retries, date/config-bound certified-group checkpoints,
 explicit safe source-session diagnostics and continuous preopen scheduling improve
 recovery without changing research, sources, model rules or the email outbox.
-Deploy only the isolated cron after exact-head CI; production website stays unchanged.
+The existing cron feeds a workbook consumed by production: do not deploy this
+repair there under a no-production instruction. Final validation is on a separate
+credential-free synthetic service; the original working cron runtime/schedule
+were restored. See the linked incident record for exact CI/deploy evidence.
 Full real source coverage remains a separate readiness requirement.
 The 09:28 request-start guard also covers news and carried-lot minute sources,
 not only daily OHLCV retries; collection crossing the boundary cannot start

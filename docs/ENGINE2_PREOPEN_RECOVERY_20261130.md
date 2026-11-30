@@ -1,7 +1,10 @@
 # Engine 2 preopen recovery — November 30, 2026
 
-Scope: isolated Engine 2 writer only. Do not deploy website main, rewrite
-financial history, change sources/scoring/allocation, or synthesize late trades.
+Scope: isolated development and synthetic validation only. The existing Engine 2
+writer feeds a workbook already consumed by production; its staging/shadow name
+does not make it an isolated target. Do not deploy this repair to that writer
+under a no-production instruction. Do not deploy website main, rewrite financial
+history, change sources/scoring/allocation, or synthesize late trades.
 
 ## Incident evidence
 
@@ -39,7 +42,7 @@ This is missing provider evidence, not permission to reuse November 25.
   new source requests at 09:28 ET, recheck the actual clock before saving, and
   require completion before 09:30 ET. New decisions remain 10:00–10:05; recovery
   of committed publication/delivery remains within the existing 10:20 window.
-- Configure the same cron with `* 11-15 * * 1-5` UTC. Code admits preparation
+- Proposed promotion configuration: `* 11-15 * * 1-5` UTC. Code admits preparation
   only 07:00–09:27 ET and morning work only 10:00–10:20, skipping other UTC/DST
   hours and closed NYSE sessions. This removes the old 39-minute hourly gaps.
   No new scheduler, paid tier, broker path or notification destination is added.
@@ -65,3 +68,30 @@ report data readiness as unverified/blocked, not ready for trading.
 Rollback: redeploy the preceding compatible cron SHA, restore its prior schedule
 if necessary, and preserve all journals and source-cache rows. The new cache
 table is additive and ignored by old readers; no destructive rollback is needed.
+
+## Final verified boundary — 13:28 ET November 30
+
+Runtime commit `9e4b5cbe6bf660f839d46297c3b816e075acd10b` passed CI run
+46483720018: 547 tests, zero failed/skipped, real PostgreSQL 16; the five
+constrained-memory index tests also passed. It is LIVE only on the new free
+`vixale-engine2-preopen-recovery-validation` service
+(`srv-dc6rvj29lscs73dauahg`, deploy `dep-dc6rvja9lscs73dauat0`),
+at https://vixale-engine2-preopen-recovery.onrender.com. Startup runs 43 synthetic
+recovery/publication/email-dedup tests and serves their sanitized PASS receipt.
+It refuses startup with working database, Sheets or Resend credentials.
+No real scheduler, financial write or email send exists on that validation service.
+
+The initial deployment to the existing writer and its temporary schedule change
+were reverted after confirming that its workbook is consumed by production.
+Working cron restored to original runtime `5f7fd8392cc1263e33018bee5cb84ba6486add1d`,
+restoration deploy `dep-dc6rvvavcj2c73f1njug`, original foundation branch,
+auto-deploy OFF and original `0-20 12-15 * * 1-5` schedule. Preserve this boundary
+until a separate production promotion instruction. Website main was never deployed.
+
+The initial deployed synthetic test had 42 passes. A hosted checkpoint roundtrip
+used an explicitly rolled-back transaction with isolated 2099 test data; before/after
+run/event/email-journal digests matched (16 clean runs, 123 events, no November 30
+preparation or decision). No synthetic row remained. At 13:21 ET the live Google
+probe still reported expected November 27, observed November 25. The upstream
+data gap and December 1 real-source readiness remain unresolved; deployment and
+synthetic PASS do not close that external incident.
