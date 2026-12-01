@@ -23,7 +23,7 @@ function parseNewsRss(xml,{ticker,checkedAt}={}){
    Number.isFinite(Date.parse(item.publishedAt))&&Date.parse(item.publishedAt)<=Date.parse(checkedAt)&&
    Date.parse(item.publishedAt)>=earliest);
 }
-async function collectNewsCoverage({companies,date,runAt,fetchFn=fetch,at=new Date().toISOString(),concurrency=1}={}){
+async function collectNewsCoverage({companies,date,runAt,fetchFn=fetch,at=new Date().toISOString(),concurrency=1,retryOptions}={}){
  const bad=reason=>({status:'BLOCKED',reason,complete:false});
  if(!Array.isArray(companies)||!companies.length||companies.length>650||!date||
   !Number.isFinite(Date.parse(runAt||''))||!Number.isFinite(Date.parse(at||''))||
@@ -41,10 +41,24 @@ async function collectNewsCoverage({companies,date,runAt,fetchFn=fetch,at=new Da
   const url='https://news.google.com/rss/search?q='+q+'&hl=en-US&gl=US&ceid=US:en';
   let articles,raw;
   try{
-   const r=await fetchFn(url,{headers:{Accept:'application/rss+xml','Cache-Control':'no-cache'},
-    signal:AbortSignal.timeout(10000),redirect:'error'});
-   if(!r.ok)throw Error('NEWS_HTTP_'+r.status);
-   raw=await r.text();articles=parseNewsRss(raw,{ticker,checkedAt:at});
+   const transportFailure=error=>{
+    if(error?.message==='OUTSIDE_PREOPEN_WINDOW')throw error;
+    const code=error?.cause?.code||error?.code||'';
+    if(error?.cause?.message==='unexpected redirect'||error?.cause?.message==='redirect count exceeded'||
+     /CERT|TLS|SELF_SIGNED/.test(code))throw Error('NEWS_ACCESS_RESTRICTED');
+    throw Error('NEWS_TRANSPORT_FAILED');
+   };
+   const request=async()=>{
+    let r;try{r=await fetchFn(url,{headers:{Accept:'application/rss+xml','Cache-Control':'no-cache'},
+     signal:AbortSignal.timeout(10000),redirect:'error'});}catch(error){transportFailure(error)}
+    if(r?.status===403||r?.status===429)throw Error('NEWS_ACCESS_RESTRICTED');
+    if(r?.status>=500&&r.status<=599)throw Error('NEWS_UPSTREAM_UNAVAILABLE');
+    if(!r?.ok)throw Error('NEWS_HTTP_REJECTED');
+    try{return await r.text()}catch(error){transportFailure(error)}
+   };
+   raw=retryOptions?await require('./source-retry.cjs').sourceRetry(request,retryOptions):await request();
+   // Malformed evidence is not a transient transport failure and never retries.
+   articles=parseNewsRss(raw,{ticker,checkedAt:at});
   }catch{throw Error('NEWS_PROVIDER_UNAVAILABLE:'+ticker)}
   return {ticker,query:url,checkedAt:at,
    sourceId:'GOOGLENEWS_RSS_SHA256:'+createHash('sha256').update(raw).digest('hex'),

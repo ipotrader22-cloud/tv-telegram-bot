@@ -1,5 +1,47 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## December 1 at 08:05 ET — Live cached-resume memory failure
+
+The scheduled 07:01 attempt reported NEWS_COVERAGE_INCOMPLETE; later attempts
+resuming daily checkpoints were killed for using over 512 MiB, including 08:03
+and 08:04. The schedule and deployed 57947bc remained correct. Fix repeated
+native formatter construction in both candle-date conversion paths, serialize
+cache I/O on the one lock-owning pg client, and verify full-index cache parity
+and memory use. Retain the bounded news-transport retry fix and actual cutoffs.
+Use the tested 320 MiB Node old-space budget within the existing 240-second
+worker command; no compute tier or trading-policy change is required. Do not
+declare closure until a real scheduled run saves today's preparation.
+
+## December 1 — Backfill accepted; full-preparation news recovery
+
+Runtime 57947bc6341c449bee52172f358b4118ec8e9f90 is LIVE on working-cron
+deployment dep-dc78rllg1s2s73as6fqg. CI run 46612225292 passed 558 tests, zero
+failures/skips, PostgreSQL 16, plus five constrained-memory tests. The isolated
+Render validator passed 69 synthetic tests at reviewed head c078fa6e6f1a3a3ccc81f96d739c280bbff4ed6c
+(deployment dep-dc78qlcipgvc73fm6ofg).
+
+The authenticated source-only import returned IMPORTED, then ALREADY_IMPORTED
+on replay, both for five bars with archive fingerprint
+abbe71b18a2d73f549ccf75ace9802f0236dddf17a9e8becb47133998574cc45.
+Financial-table row-version digests matched before and after; 16 clean runs,
+123 events, zero December 1 preparations and zero decisions remained. A prior
+full-payload hashing audit timed out before import; reconciliation verified no
+archive before the bounded row-version audit/import. Avoid expanding large
+historical JSON payloads merely to check that rows were untouched.
+
+The 04:10 ET real read-only preflight returned PREOPEN_SOURCE_READY: PostgreSQL
+READ_VERIFIED, all 532 symbols classified (527 sufficient / five unscored under
+existing policy), five historical supplements and all ten carried-lot checks
+PASS. No financial write or email occurred.
+
+A subsequent complete, nonpersisted preparation exposed a separate Google News
+transport failure for NWS. The exact failed request succeeded on an independent
+retry with HTTP 200. Extend the existing preopen bounded transport/5xx retry
+contract to news; preserve access/evidence rejection and real-clock guards.
+Full preparation remains a separate acceptance gate from the successful source
+and carried-lot preflight. Temporary diagnostic daily checkpoints are private
+ephemeral files, not saved financial preparations.
+
 ## December 1 — Owner-approved five-bar historical recovery
 
 The owner approved the one-time IBKR November 27 DAILY backfill for CAH, BDX,

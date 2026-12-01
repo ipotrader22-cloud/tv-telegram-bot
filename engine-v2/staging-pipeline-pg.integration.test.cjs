@@ -17,6 +17,8 @@ test('real PostgreSQL pipeline: JSONB roundtrip, lock competition, durable resta
   await store.withLock(j=>j.sourceCache.put(date,'checkpoint-test',checkpoint));
   await competitor.withLock(async j=>{
    assert.deepEqual(await j.sourceCache.get(date,'checkpoint-test'),checkpoint);
+   const parallel=await Promise.all(Array.from({length:4},()=>j.sourceCache.get(date,'checkpoint-test')));
+   assert.ok(parallel.every(x=>JSON.stringify(x)===JSON.stringify(checkpoint)));
    assert.equal(await j.sourceCache.get('2026-10-23','checkpoint-test'),null);
    await j.sourceCache.put(date,'checkpoint-test',{changed:true});
    assert.deepEqual(await j.sourceCache.get(date,'checkpoint-test'),checkpoint);

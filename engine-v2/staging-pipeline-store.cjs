@@ -26,11 +26,15 @@ function createPipelineStore({url,clientFactory=opts=>new Client(opts)}={}){
     await db.query('CREATE TABLE IF NOT EXISTS vixale_v2.preopen_preparations(session_date date PRIMARY KEY, artifact jsonb NOT NULL)');
     await db.query('CREATE TABLE IF NOT EXISTS vixale_v2.preopen_source_cache(session_date date NOT NULL, cache_key text NOT NULL, artifact jsonb NOT NULL, PRIMARY KEY(session_date,cache_key))');
     const guard=async()=>{if(lost)throw Error('PIPELINE_LOCK_CONNECTION_LOST');await db.query('SELECT 1')};
+    // One advisory-lock connection owns the journal. Serialize cache I/O so
+    // concurrent source batches cannot queue overlapping pg guard/data queries.
+    let cacheQueue=Promise.resolve();
+    const cacheOperation=work=>{const pending=cacheQueue.then(work);cacheQueue=pending.catch(()=>{});return pending;};
     const repo={
      guard,
      sourceCache:{
-      async get(date,key){await guard();return decodeEvidence((await db.query('SELECT artifact FROM vixale_v2.preopen_source_cache WHERE session_date=$1 AND cache_key=$2',[date,key])).rows[0]?.artifact)||null},
-      async put(date,key,artifact){await guard();await db.query('INSERT INTO vixale_v2.preopen_source_cache(session_date,cache_key,artifact) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING',[date,key,JSON.stringify(encodeEvidence(artifact))])}
+      get(date,key){return cacheOperation(async()=>{await guard();return decodeEvidence((await db.query('SELECT artifact FROM vixale_v2.preopen_source_cache WHERE session_date=$1 AND cache_key=$2',[date,key])).rows[0]?.artifact)||null})},
+      put(date,key,artifact){return cacheOperation(async()=>{await guard();await db.query('INSERT INTO vixale_v2.preopen_source_cache(session_date,cache_key,artifact) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING',[date,key,JSON.stringify(encodeEvidence(artifact))])})}
      },
      async getPrepared(date){await guard();return decodeEvidence((await db.query('SELECT artifact FROM vixale_v2.preopen_preparations WHERE session_date=$1',[date])).rows[0]?.artifact)||null},
      async savePrepared(p){const {fingerprint,...payload}=p;const {POLICY,hash}=require('./delayed-model-policy.cjs');if(p.policy!==POLICY||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||fingerprint!==hash(payload))throw Error('PREOPEN_HASH_MISMATCH');await guard();await db.query('INSERT INTO vixale_v2.preopen_preparations(session_date,artifact) VALUES($1,$2::jsonb) ON CONFLICT(session_date) DO NOTHING',[p.date,JSON.stringify(encodeEvidence(p))]);const old=await repo.getPrepared(p.date);if(old.fingerprint!==p.fingerprint)throw Error('PREOPEN_IMMUTABLE_CONFLICT');return old},
