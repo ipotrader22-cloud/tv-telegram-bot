@@ -1,5 +1,18 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## December 1, 2026 — Schedule correction verified at 03:21 ET
+
+Handbook update required: YES. The already authorized working-cron Schedule
+correction is now saved and independently verified as `* 11-15 * * 1-5` UTC
+on `crn-dbdknsl9fdbs73bfloi0`. The connected browser became available; the field
+is in Settings > Deploy > Schedule, immediately above Command. No manual owner
+step remains for this setting. The Render service API confirmed the saved value,
+unchanged Engine 2 branch, command and auto-deploy OFF. Runtime remains LIVE at
+`8bba354136e32f4267dd71739e685e9dfdbc658c` on deployment
+`dep-dc6vi6l9fdbs73em4rcg`; no deploy or cron run was triggered by this change.
+The November 30 source-readiness results below are historical; this schedule
+verification does not establish fresh December 1 market-data readiness.
+
 ## Current status — owner-authorized rollout, 17:34 ET
 
 The owner's later explicit “I authorize this” authorizes the narrow Engine 2
@@ -24,17 +37,15 @@ Its exact tested head `77f334a757b181ca2afc5bc9f8800a4fff90c38d` passed
 constrained-memory index tests also passed. The credential-free Render
 validation service retains its verified 43-test synthetic PASS receipt.
 
-### Remaining configuration action
+### Scheduler correction — completed December 1
 
-The live working cron still has `0-20 12-15 * * 1-5` UTC. Change **only Schedule**
-to `* 11-15 * * 1-5` in
-[the existing cron settings](https://dashboard.render.com/cron/crn-dbdknsl9fdbs73bfloi0/settings)
-and save. Preserve its branch, commands, tier, credentials and auto-deploy OFF.
-The exposed Render connector can deploy, run and edit environment variables but
-cannot edit an existing cron's schedule; the execution/browser environment is
-unavailable. No duplicate scheduler, public database access or replacement service
-was created to work around that capability limit. Verify the actual service
-schedule after saving; repository YAML is not evidence of live configuration.
+The existing working cron Schedule is now `* 11-15 * * 1-5` UTC, saved through
+[Settings > Deploy > Schedule](https://dashboard.render.com/cron/crn-dbdknsl9fdbs73bfloi0/settings#deploy)
+and independently read back through the Render service API at 03:21 ET.
+Branch, commands, tier and auto-deploy OFF were preserved. No manual schedule
+action remains. Browser access was unavailable during the November 30 work and
+became available on December 1; the earlier capability blocker is resolved.
+No duplicate scheduler or replacement service was created.
 
 ### Real-source readiness evidence
 
@@ -82,7 +93,7 @@ decisions after the gate.
 | Production-connected Engine 2 code changed | YES, after explicit authorization; no financial history rewritten |
 | Merged to main | NO |
 | Deployment triggered | YES; exact working-writer SHA verified LIVE |
-| Current scheduler | Original schedule; single-field manual correction still required |
+| Current scheduler | `* 11-15 * * 1-5` UTC; saved and independently verified December 1 at 03:21 ET |
 | Rollback | Redeploy compatible preceding `653255a97d59a482bf96af3752c030ea02a25a94`, retaining all financial/source-cache/outbox records; clear temporary readiness flag; restore prior schedule if needed |
 
 ## Initial isolated scope and earlier verification
