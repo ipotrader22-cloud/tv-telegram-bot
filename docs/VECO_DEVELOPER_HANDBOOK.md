@@ -1,3 +1,36 @@
+## December 1, 2026 — Preopen recovery accepted on the real scheduled writer
+
+Handbook update required: YES. Runtime e361fd2605f7ec2fa7bde460c2194755ab9988e9
+is LIVE on deploy dep-dc7choe7bikc73c3lg4g. The actual scheduled 08:18 ET run
+saved today's immutable preparation; its 08:19 and later scheduled replays
+returned PREOPEN_PREPARED. Prepared at 08:18:40.898 ET, source session November
+30, fingerprint 2eeb0fad37247a58b182efe5e1c77858f4266b4be390368b3250ee0b34541f19.
+An internal READ ONLY audit revalidated the fingerprint, original predecessor,
+research attestation and full membership: 513 reviewed candidates plus five
+explicit exclusions cover all 518 requested stocks; benchmark/source checks
+remain Google. The five approved IBKR historical supplements retain their own
+provenance and archive fingerprint abbe71b18a2d73f549ccf75ace9802f0236dddf17a9e8becb47133998574cc45.
+
+Financial/state/publication/email-journal row versions are older than the
+historical-source import; counts remain 16 clean runs, 123 events, 16 states,
+16 clean outbox rows and 15 pipeline rows. Today's decision count is zero.
+Authenticated workbook metadata read PASS; pipeline enabled, no missing
+capabilities, unchanged Google price policy and matching email allowlist.
+No email was sent by recovery. Current-session opening/10:00 decision and
+subsequent publication/delivery are later gates, not claimed in advance.
+
+CI 46653848278 at reviewed ffcb97b passed 564 tests with PostgreSQL 16 and no
+failures/skips, plus six constrained-heap index tests. The isolated, credential-
+free Render validator passed 87 synthetic checks at that exact head. Keep the
+working 240-second command with --max-old-space-size=320, schedule
+`* 11-15 * * 1-5` UTC, and auto-deploy OFF. The earlier tests lacked a full
+cached-index replay; that resource/parity regression is now included.
+See the [acceptance receipt](releases/ENGINE2_PREOPEN_RECOVERY_ACCEPTANCE_20261201.json)
+and [incident record](ENGINE2_PREOPEN_RECOVERY_20261130.md). Raw market packets,
+credentials and recipient values are absent from those records. Rollback must
+retain every source/financial/outbox record and the memory budget; an older
+data-compatible runtime is not automatically a healthy current-session fallback.
+
 ## December 1, 2026 — Cache-resume memory and connection budget
 
 At 08:05 ET the real cron was repeatedly exceeding its 512 MiB limit while
