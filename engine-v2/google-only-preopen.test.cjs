@@ -90,3 +90,13 @@ test('certified below-target daily highs finish nine-factor preopen without a mi
  assert.equal(f.calls.googleMinute,0);assert.equal(f.calls.yahoo,0);
  assert.ok(p.exits.every(x=>x.reason!=='TARGET'));
 });
+
+test('real preopen runtime forwards bounded retries to a transient news failure',async()=>{
+ const f=fake({belowTarget:true}),fetchFn=f.params.fetchFn;let newsAttempts=0;
+ f.params.fetchFn=async(url,opts)=>{
+  if(new URL(url).hostname==='news.google.com'&&++newsAttempts===1)return {ok:false,status:503};
+  return fetchFn(url,opts);
+ };
+ const p=await preparePreopen(f.params);validatePrepared(p,{date,previous:f.previous,now:at});
+ assert.equal(newsAttempts,3);assert.equal(f.calls.news,2);assert.equal(f.calls.yahoo,0);
+});

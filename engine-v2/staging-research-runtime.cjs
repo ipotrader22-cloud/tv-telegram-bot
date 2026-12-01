@@ -69,7 +69,7 @@ function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=(
    ...(configured.membership?{benchmarks,universeCoverage:{membership:configured.membership,
     requested:allCandidates,reviewed:candidates,exclusions}}:{})};
   const at=clock().toISOString();
-  const news=await collectNewsCoverage({companies,date,runAt:at,at,fetchFn,concurrency:configured.membership?6:1});
+  const news=await collectNewsCoverage({companies,date,runAt:at,at,fetchFn,concurrency:configured.membership?6:1,retryOptions});
   if(!news.complete)throw Error('NEWS_COVERAGE_FAILED');
   const researchProvider=createAutonomousResearchProvider({universeCsv:candidates.join(','),sectorByTicker,artifactProvider:{getArtifact:async()=>artifact},newsProvider:{collect:async()=>news}});
   const quotes=sourcePolicy==='GOOGLE'?null:createYahooMinuteProvider({fetchFn});

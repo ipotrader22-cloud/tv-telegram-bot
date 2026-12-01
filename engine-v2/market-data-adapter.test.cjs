@@ -26,3 +26,21 @@ test('fallback may never masquerade as real-time LAST',()=>{
  priceKind:'LAST_TRADE',indicative:true,delayed:true,modelFill:false};
  assert.equal(validateModelReference({ticker:'NVDA',quote:a,at:'2026-10-19T10:00:00-04:00',date:'2026-10-19',allowIndicativeFallback:true}).status,'BLOCKED');
 });
+
+test('shared ET formatter preserves midnight, DST transitions and early-close timestamps',()=>{
+ const {localET}=require('./market-data-adapter.cjs');
+ for(const [time,date,minute] of [
+  ['2026-03-08T06:59:00Z','2026-03-08',119],['2026-03-08T07:00:00Z','2026-03-08',180],
+  ['2026-11-01T05:59:00Z','2026-11-01',119],['2026-11-01T06:00:00Z','2026-11-01',60],
+  ['2026-11-27T18:00:00Z','2026-11-27',780],['2026-12-01T05:00:00Z','2026-12-01',0]])
+  assert.deepEqual(localET(time),{date,minute});
+});
+
+test('whole-index timestamp volume stays within the small-service native-memory budget',()=>{
+ const {spawnSync}=require('node:child_process');
+ const script='const {localET}=require('+JSON.stringify(require.resolve('./market-data-adapter.cjs'))+');for(let i=0;i<100000;i++)localET("2026-11-30T21:00:00Z");console.log(JSON.stringify({rss:process.resourceUsage().maxRSS,result:localET("2026-11-27T18:00:00Z")}));';
+ const r=spawnSync(process.execPath,['-e',script],{encoding:'utf8',timeout:15000});
+ assert.equal(r.status,0,r.stderr);const result=JSON.parse(r.stdout);
+ assert.deepEqual(result.result,{date:'2026-11-27',minute:780});
+ if(process.platform==='linux')assert.ok(result.rss<160*1024,'timestamp conversion must not retain hundreds of MiB of native ICU allocations: '+result.rss);
+});

@@ -72,3 +72,21 @@ test('HTTP quota or access failure never becomes a per-stock exclusion',async()=
  for(const status of [403,429,503])await assert.rejects(createResearchRuntime({universeCsv:INDEX_POLICY,
   sourcePolicy:'GOOGLE',completedSessionOnly:true,clock:()=>new Date(at),fetchFn:async()=>({ok:false,status})})({date}));
 });
+
+test('full-index durable-cache replay preserves research and stays within the 512 MiB worker budget',async()=>{
+ const {encodeEvidence,decodeEvidence}=require('./evidence-storage.cjs'),cache=new Map();
+ const sourceCache={get:async(d,k)=>cache.has(d+'|'+k)?decodeEvidence(JSON.parse(cache.get(d+'|'+k))):null,
+  put:async(d,k,v)=>cache.set(d+'|'+k,JSON.stringify(encodeEvidence(v)))};
+ const options={universeCsv:INDEX_POLICY,sourcePolicy:'GOOGLE',completedSessionOnly:true,clock:()=>new Date(at),sourceCache};
+ const first=await createResearchRuntime({...options,...fixture()})({date});
+ let news=0;
+ const replay=await createResearchRuntime({...options,fetchFn:async url=>{
+  assert.ok(String(url).startsWith('https://news.google.com/'),'daily evidence must resume from the durable cache');
+  news++;return {ok:true,text:async()=>'<rss><channel></channel></rss>'};
+ }})({date});
+ assert.equal(cache.size,133);assert.equal(news,516);
+ assert.deepEqual(replay.collection,first.collection);
+ const batch=await replay.researchProvider.getBatch({date,runAt:at,session:sessionEvidence(date)});
+ assert.equal(batch.items.length,516);validateUniverseCoverage(replay.collection.artifact,{required:true});
+ if(process.platform==='linux')assert.ok(process.resourceUsage().maxRSS<440*1024,'cache replay must leave headroom in a 512 MiB worker');
+});

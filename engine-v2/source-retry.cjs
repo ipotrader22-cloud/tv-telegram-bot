@@ -1,7 +1,8 @@
 'use strict';
 // Retry only explicit transient transport/HTTP failures. Evidence, identity and
 // access rejections are terminal. A fresh clock check precedes every attempt.
-const TRANSIENT=new Set(['GOOGLE_CHART_TRANSPORT_FAILED','GOOGLE_CHART_UPSTREAM_UNAVAILABLE']);
+const TRANSIENT=new Set(['GOOGLE_CHART_TRANSPORT_FAILED','GOOGLE_CHART_UPSTREAM_UNAVAILABLE',
+ 'NEWS_TRANSPORT_FAILED','NEWS_UPSTREAM_UNAVAILABLE']);
 async function sourceRetry(work,{clock=()=>new Date(),deadline,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  for(let attempt=0;;attempt++){
   if(deadline&&clock().getTime()>=Date.parse(deadline))throw Error('OUTSIDE_PREOPEN_WINDOW');

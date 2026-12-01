@@ -1,3 +1,37 @@
+## December 1, 2026 — Cache-resume memory and connection budget
+
+At 08:05 ET the real cron was repeatedly exceeding its 512 MiB limit while
+resuming daily checkpoints. The ET adapter and shared daily analyzer each
+constructed a native Intl.DateTimeFormat for every candle; replay removes the
+network pauses and repeats this work across the index. Reuse one immutable
+formatter per fixed locale/options, preserving America/New_York/DST behavior.
+Serialize source-cache guard/read/write operations on the single advisory-lock
+pg connection. Keep all raw source hashes, metrics, research, exclusions and
+financial invariants unchanged. Whole-index fresh/cache parity and RSS-budget
+regression are required; the existing constrained Node-heap CI is retained.
+The working command should use the tested 320 MiB Node old-space budget inside
+the existing 240-second timeout, retaining native/buffer headroom below 512 MiB.
+Actual scheduled preparation success is the rollout acceptance gate.
+
+## December 1, 2026 — News transport recovery after the verified backfill
+
+Handbook update required: YES. The five approved historical bars were imported
+idempotently on runtime 57947bc. Before/after financial row versions matched;
+the ledger remains at 16 runs / 123 events with no early December 1 preparation
+or decision. The real preflight passed 532 source classifications and all ten
+carried positions, using the five explicit historical supplements.
+
+A full in-memory preparation then exposed a separate transient Google News
+transport failure on NWS. The exact same request subsequently returned HTTP 200
+and valid coverage. Daily-only retry options were not forwarded to news. The
+preopen runtime now forwards the same bounded 1/2/4-second retry/deadline policy
+to news request and body transport / HTTP 5xx failures. Other completed company
+coverage stays in the same attempt. Preserve 403/429, unexpected-redirect,
+certificate, malformed-RSS and actual 09:28 guards; never retry those rejections
+or treat partial news as complete. No source, universe, rubric, scoring, broker,
+financial, email or schedule policy changes. Full CI and hosted dry-run acceptance
+remain required before reporting complete preparation readiness.
+
 ## December 1, 2026 — Approved five-bar IBKR historical proof implementation
 
 Handbook update required: YES. The owner explicitly approved the proposed

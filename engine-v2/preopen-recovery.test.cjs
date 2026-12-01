@@ -74,3 +74,30 @@ test('real preopen collector cannot start the next provider batch after clock cr
   }}),/OUTSIDE_PREOPEN_WINDOW/);
  assert.equal(requests,1);
 });
+
+test('preopen news retries the exact failed request on 503 and body transport failure without losing coverage',async()=>{
+ const {collectNewsCoverage}=require('./news-evidence-collector.cjs');let calls=0;const delays=[],urls=[];
+ const r=await collectNewsCoverage({companies:[{ticker:'NWS',name:'News Corp'}],date:'2026-12-01',runAt:'2026-12-01T12:00:00Z',at:'2026-12-01T12:00:00Z',
+  retryOptions:{sleep:async ms=>delays.push(ms)},fetchFn:async url=>{calls++;urls.push(url);
+   if(calls===1)return {ok:false,status:503};if(calls===2)throw Error('private request transport failure');
+   if(calls===3)return {ok:true,status:200,text:async()=>{throw Error('private body transport failure')}};
+   return {ok:true,status:200,text:async()=>'<rss><channel></channel></rss>'};}});
+ assert.equal(r.complete,true);assert.equal(calls,4);assert.deepEqual(delays,[1000,2000,4000]);assert.equal(new Set(urls).size,1);
+ assert.equal(r.catalystScoresAssigned,false);assert.equal(r.evidence.length,1);
+});
+test('news retry preserves denial, malformed-RSS and actual-clock deadline guards',async()=>{
+ const {collectNewsCoverage}=require('./news-evidence-collector.cjs');
+ const base={companies:[{ticker:'NWS',name:'News Corp'}],date:'2026-12-01',runAt:'2026-12-01T12:00:00Z',at:'2026-12-01T12:00:00Z'};
+ for(const response of [{ok:false,status:403},{ok:false,status:429},{ok:true,status:200,text:async()=>'<html>Not RSS</html>'}]){
+  let calls=0;const r=await collectNewsCoverage({...base,retryOptions:{sleep:()=>assert.fail('no semantic/access retry')},fetchFn:async()=>{calls++;return response}});
+  assert.equal(r.complete,false);assert.equal(calls,1);
+ }
+ for(const cause of [Error('unexpected redirect'),Object.assign(Error('certificate failure'),{code:'CERT_HAS_EXPIRED'})]){
+  let calls=0;const r=await collectNewsCoverage({...base,retryOptions:{sleep:()=>assert.fail('no policy/certificate retry')},fetchFn:async()=>{calls++;throw Object.assign(TypeError('private fetch failure'),{cause})}});
+  assert.equal(r.complete,false);assert.equal(calls,1);assert.ok(!JSON.stringify(r).includes('private'));
+ }
+ let capped=0;const exhausted=await collectNewsCoverage({...base,retryOptions:{sleep:async()=>{}},fetchFn:async()=>{capped++;return {ok:false,status:503}}});
+ assert.equal(exhausted.complete,false);assert.equal(capped,4);
+ let calls=0;const r=await collectNewsCoverage({...base,retryOptions:{clock:()=>new Date('2026-12-01T14:27:59.500Z'),deadline:'2026-12-01T14:28:00Z',sleep:()=>assert.fail('no deadline wait')},fetchFn:async()=>{calls++;return {ok:false,status:503}}});
+ assert.equal(r.complete,false);assert.equal(calls,1);
+});
