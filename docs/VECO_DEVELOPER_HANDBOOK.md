@@ -1,3 +1,16 @@
+## December 1, 2026 — Schedule correction verified at 03:21 ET
+
+Handbook update required: YES. The already authorized working-cron Schedule
+correction is now saved and independently verified as `* 11-15 * * 1-5` UTC
+on `crn-dbdknsl9fdbs73bfloi0`. The connected browser became available; the field
+is in Settings > Deploy > Schedule, immediately above Command. No manual owner
+step remains for this setting. The Render service API confirmed the saved value,
+unchanged Engine 2 branch, command and auto-deploy OFF. Runtime remains LIVE at
+`8bba354136e32f4267dd71739e685e9dfdbc658c` on deployment
+`dep-dc6vi6l9fdbs73em4rcg`; no deploy or cron run was triggered by this change.
+The November 30 source-readiness results below are historical; this schedule
+verification does not establish fresh December 1 market-data readiness.
+
 ## November 30, 2026 — Owner-authorized working writer rollout
 
 Verified runtime: `8bba354136e32f4267dd71739e685e9dfdbc658c`, working cron deployment
