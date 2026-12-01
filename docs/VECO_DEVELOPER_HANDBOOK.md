@@ -1,3 +1,28 @@
+## December 1, 2026 — Fresh readiness audit and bounded history proposal
+
+Handbook update required: YES. The 03:25 ET read-only working-cron preflight
+passed all 532 daily-symbol classifications (527 sufficient histories, five
+existing unscored exclusions) and PostgreSQL reads, but blocked in carried
+history. Internal per-lot audit: WEC/COST/AEE/DLTR/BRO PASS; CAH/BDX/CHD lack a
+historical OPEN; AZO/MRSH lack complete minute coverage. Google still omits
+November 27 daily bars for those five affected lots. The ledger remains at
+November 27 with ten held lots, 16 clean runs and 123 events; no December 1
+preparation or decision existed at the early-morning audit.
+
+Read-only IBKR history contains the missing November 27 daily bars for all five
+affected US stocks. A [one-time historical-proof backfill proposal](ENGINE2_VERIFIED_HISTORICAL_PROOF_PROPOSAL_20261201.md)
+is prepared for explicit owner approval. No IBKR source activation or evidence
+import has occurred. Google remains the engine's source; source audit success
+does not authorize provider promotion or certify full-session readiness.
+
+The temporary readiness selector is cleared and normal configuration is LIVE at
+`2df0ae5c474e1a9c9f10c0bd438ef21b618fc99d`, deployment
+`dep-dc789ns9v7es73an313g`. Runtime code is identical to the previously tested
+8bba354 release; intervening changes are documentation only. Normal off-window
+run `crn-dbdknsl9fdbs73bfloi0-1796113944` safely returned SKIPPED, exit 0.
+Schedule remains `* 11-15 * * 1-5` UTC and auto-deploy OFF. No website, broker,
+financial-history, Sheets, email or trading-rule change was made by this audit.
+
 ## December 1, 2026 — Schedule correction verified at 03:21 ET
 
 Handbook update required: YES. The already authorized working-cron Schedule

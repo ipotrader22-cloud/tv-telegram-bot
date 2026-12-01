@@ -1,5 +1,36 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## December 1 fresh check — daily gap cleared; historical proof still blocked
+
+The 03:25 ET read-only working-cron preflight
+`crn-dbdknsl9fdbs73bfloi0-1796113515` passed daily coverage: all 532 symbols were
+classified, 527 had sufficient history, and five used the existing unscored
+exclusion rules. PostgreSQL was readable; the prior date remained November 27
+with ten held lots. It then blocked in CARRIED_HISTORY with
+`STAGING_CARRIED_MINUTE_EVIDENCE_INCOMPLETE`.
+
+An internal database audit verified READ ONLY transactions and the exact database
+identity, then found zero December 1 preparations and decisions, 16 total clean
+runs and 123 total events. The actual stored-lot history audit passed five lots
+(WEC/COST/AEE/DLTR/BRO); CAH/BDX/CHD failed with
+GOOGLE_HISTORICAL_OPEN_MISSING and AZO/MRSH with GOOGLE_MINUTE_COVERAGE_GAP.
+The missing November 27 daily bars and minute gaps prevent a complete proof.
+
+Read-only IBKR calls retrieved valid November 27 daily OHLCV for the five
+affected US stock contracts. A concrete [one-time historical-proof recovery
+proposal](ENGINE2_VERIFIED_HISTORICAL_PROOF_PROPOSAL_20261201.md) is ready for
+explicit source-policy approval. No backfill or provider activation is implied
+by these source-only reads, and no new financial preparation or event was made.
+
+The temporary readiness flag is cleared. Normal configuration was verified LIVE
+at `2df0ae5c474e1a9c9f10c0bd438ef21b618fc99d`, deployment
+`dep-dc789ns9v7es73an313g`; normal run
+`crn-dbdknsl9fdbs73bfloi0-1796113944` returned SKIPPED /
+OUTSIDE_STAGING_RETRY_WINDOW, exit 0. Only documentation differs from the tested
+8bba354 runtime. The corrected schedule remains saved. December 1 financial
+readiness remains BLOCKED pending the historical-proof repair and later actual
+preparation/opening/decision/publication/delivery evidence.
+
 ## December 1, 2026 — Schedule correction verified at 03:21 ET
 
 Handbook update required: YES. The already authorized working-cron Schedule
