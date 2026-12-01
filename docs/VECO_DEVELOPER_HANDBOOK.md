@@ -1,3 +1,16 @@
+## November 30, 2026 — Private watchdog Telegram setup
+
+Handbook update required: YES. The local watchdog's original hidden-console
+setup reports a combined format failure without identifying the field. A
+separate masked Windows setup helper now provides normal paste, field-specific
+errors, conservative surrounding-quote/space normalization and read-only
+Telegram bot/private-chat verification before user-scoped encrypted storage.
+See [the setup procedure](WATCHDOG_TELEGRAM_SETUP.md). The helper does not
+change watchdog recovery logic, bridge execution, Render variables or schedules,
+and does not send a message. Credential save, provider-accepted notification
+and human receipt remain separate verification steps. The original rejected
+input was not captured; its exact formatting fault remains unknown.
+
 ## November 30, 2026 — Windows reliability rollout and owner-excluded closes
 
 Handbook update required: YES. The November 28 Windows installation hold below
