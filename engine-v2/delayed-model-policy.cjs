@@ -15,6 +15,7 @@ function validatePrepared(p,{date,previous,now}={}){
  if(!p||p.policy!==POLICY||p.date!==date||p.sourceSession!==previousSession(date)||p.priorHash!==hash(priorIdentity(previous)))throw Error('PREOPEN_IDENTITY_MISMATCH');
  const {fingerprint,...payload}=p;
  if(fingerprint!==hash(payload))throw Error('PREOPEN_HASH_MISMATCH');
+ if(p.historicalDailyArchive)require('./ibkr-historical-proof.cjs').validateArchive(p.historicalDailyArchive,{date,previous});
  const t=Date.parse(p.preparedAt),prior=sessionEvidence(p.sourceSession),close=prior.closeEt.split(':').map(Number);
  if(!Number.isFinite(t)||t<Date.parse(etTime(p.sourceSession,close[0]*60+close[1]))||t>=Date.parse(etTime(date,570))||t>Date.parse(now))throw Error('PREOPEN_TIME_INVALID');
  if(p.batch?.date!==date||p.batch.items.some(x=>x.lastCompletedSessionDate!==p.sourceSession))throw Error('PREOPEN_SESSION_INCOMPLETE');

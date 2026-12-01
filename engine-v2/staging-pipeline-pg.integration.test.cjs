@@ -92,5 +92,22 @@ test('real PostgreSQL pipeline: JSONB roundtrip, lock competition, durable resta
   const googleArtifact=require('./staging-artifact.cjs').buildStagingArtifact(googleSaved);
   assert.equal(googleArtifact.feed.quote_times[0].provider,'GOOGLEFINANCE');
 
+  // Synthetic historical evidence uses the same locked, durable cache and
+  // never mutates financial journals, frozen preparations or delivery state.
+  const historyFixture=require('./test-support/ibkr-history-fixture.cjs').fixture();
+  const {createImporter,CACHE_KEY}=require('./ibkr-historical-proof.cjs');
+  const historicalImport=createImporter(historyFixture.tools);
+  const finance=async()=>JSON.stringify((await db.query(`SELECT
+   (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.run_id) FROM vixale_v2.clean_runs x) AS runs,
+   (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.event_id) FROM vixale_v2.clean_events x) AS events,
+   (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.session_date) FROM vixale_v2.preopen_preparations x) AS prepared,
+   (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.session_date) FROM vixale_v2.staging_pipeline x) AS delivery`)).rows);
+  const financeBefore=await finance();
+  const importOptions={packet:historyFixture.packet,url,store,clock:()=>new Date('2026-12-01T08:00:00Z'),readPrior:async()=>historyFixture.prior};
+  assert.equal((await historicalImport(importOptions)).status,'IMPORTED');
+  assert.equal((await historicalImport({...importOptions,store:competitor})).status,'ALREADY_IMPORTED');
+  await competitor.withLock(async j=>historyFixture.tools.validateArchive(await j.sourceCache.get('2026-12-01',CACHE_KEY),{date:'2026-12-01',previous:historyFixture.prior}));
+  assert.equal(await finance(),financeBefore);
+
  }finally{await db.query('DROP SCHEMA IF EXISTS vixale_v2 CASCADE');await db.end()}
 });

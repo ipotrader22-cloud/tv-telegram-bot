@@ -34,6 +34,7 @@ async function preopenStage(work,unknownReason){
  catch(error){
   const reason=error instanceof Error?error.message:'';
   const known=new Set(['NEWS_COVERAGE_FAILED','TARGET_MINUTE_COVERAGE_GAP',
+   'IBKR_HISTORICAL_PROOF_INVALID','IBKR_HISTORICAL_PRICE_CONFLICT','IBKR_HISTORICAL_CORPORATE_ACTION',
    'GOOGLE_MINUTE_COVERAGE_GAP','GOOGLE_MINUTE_COVERAGE_EMPTY','GOOGLE_HISTORICAL_OPEN_MISSING',
    'TARGET_WINDOW_OUTSIDE_AVAILABLE_MINUTE_HISTORY','TARGET_POSITION_OR_TIME_EVIDENCE_MISSING',
    'HOLDING_OUTSIDE_RESEARCH_UNIVERSE','HOLDING_SCAN_START_MISSING',
@@ -59,6 +60,7 @@ async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,g
  const google=env?.VIXALE_V2_STAGING_PRICE_POLICY===require('./google-quote-provider.cjs').GOOGLE_POLICY;
  const previous=await preopenStage(()=>getPrior({url}),'PREOPEN_LEDGER_READ_FAILED'),sourceSession=previousSession(date),s=sessionEvidence(sourceSession),hm=s.closeEt.split(':').map(Number),through=etTime(sourceSession,hm[0]*60+hm[1]);
  if(previous&&previous.date>=date)throw Error('PREOPEN_ALREADY_REVIEWED');
+ const historicalArchive=google?await require('./ibkr-historical-proof.cjs').readArchive({url,date,previous,sourceCache}):null;
  const runtime=createResearchRuntime({universeCsv:env.VIXALE_V2_RESEARCH_UNIVERSE,sectorByTicker:JSON.parse(env.VIXALE_V2_RESEARCH_SECTORS_JSON),fetchFn:guardedFetch,clock,completedSessionOnly:true,sourcePolicy:google?'GOOGLE':'YAHOO',retryOptions:{clock,deadline:etTime(date,568)},sourceCache});
  const providers=await preopenStage(()=>runtime({date}),'PREOPEN_RESEARCH_COLLECTION_FAILED');
  const batch=await preopenStage(()=>providers.researchProvider.getBatch({date,runAt:clock().toISOString(),session:sessionEvidence(date)}),'PREOPEN_RESEARCH_CERTIFICATION_FAILED'),exits=[];
@@ -74,7 +76,7 @@ async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,g
     // A completed daily high below target proves no touch even when an
     // illiquid stock has no reported trades in some minutes. All other days
     // still require the original complete minute scan and exact trigger time.
-    const request={position,through,dailyBars:daily.bars,dailyEvidence:daily};
+    const request={position,through,dailyBars:daily.bars,dailyEvidence:daily,...(historicalArchive?{historicalArchive}:{})};
     try{return googleHistoricalExit({...request,bars:[]})}
     catch(error){if(error.message!=='GOOGLE_MINUTE_COVERAGE_GAP')throw error}
     const minutes=await createGoogleChartSource({fetchFn:guardedFetch}).getMinuteHistory({
@@ -94,6 +96,7 @@ async function preparePreopen({date,url,clock=()=>new Date(),env,fetchFn=fetch,g
  }
  if(batch.sourceEvidence.artifact.data.some(x=>x.metrics.lastCompleteDate!==sourceSession))throw Error('BENCHMARK_OR_STOCK_SESSION_INCOMPLETE');
  const p={policy:POLICY,date,sourceSession,preparedAt:clock().toISOString(),priorHash:hash(priorIdentity(previous)),batch,exits,checkedThrough:through};
+ if(historicalArchive)p.historicalDailyArchive=historicalArchive;
  p.fingerprint=hash(p);validatePrepared(p,{date,previous,now:p.preparedAt});return p;
 }
 function createFixedQuoteProvider({fetchFn=fetch,clock=()=>new Date()}={}){

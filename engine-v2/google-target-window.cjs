@@ -7,7 +7,7 @@ const {localET}=require('./market-data-adapter.cjs');
 const {sessionEvidence}=require('./nyse-session-adapter.cjs');
 const {etTime}=require('./delayed-model-policy.cjs');
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-function googleHistoricalExit({position,through,bars,dailyBars,dailyEvidence}={}){
+function googleHistoricalExit({position,through,bars,dailyBars,dailyEvidence,historicalArchive}={}){
  const from=position?.lastTargetCheckedAt||position?.entryTime;
  const start=Date.parse(from||''),end=Date.parse(through||''),entry=Date.parse(position?.entryTime||'');
  if(!position||!/^[A-Z][A-Z0-9.-]{0,14}$/.test(position.ticker||'')||
@@ -24,6 +24,8 @@ function googleHistoricalExit({position,through,bars,dailyBars,dailyEvidence}={}
   /^20\d\d-\d\d-\d\d$/.test(dailyEvidence.metrics?.lastCompleteDate||'')&&
   /^[a-f0-9]{64}$/.test(dailyEvidence.rawHash||'')&&
   hash(dailyEvidence.bars)===hash(dailyBars);
+ const supplement=historicalArchive?require('./ibkr-historical-proof.cjs').supplement({
+  archive:historicalArchive,position,through,dailyBars,dailyEvidence}):null;
  const index=new Map(),daily=new Map();
  for(const d of dailyBars){
   if(!d||!/^20\d\d-\d\d-\d\d$/.test(d.date||'')||daily.has(d.date)||
@@ -56,16 +58,18 @@ function googleHistoricalExit({position,through,bars,dailyBars,dailyEvidence}={}
    // Exact historical opening is available as yesterday's certified 1d
    // Google OPEN. A missing 09:30 minute candle cannot suppress STOP.
    if(position.entryDate<et.date&&entry<t){
-    const d=daily.get(et.date);
+    const external=supplement?.bar.date===et.date?supplement:null;
+    const d=daily.get(et.date)||external?.bar;
     if(!d)throw Error('GOOGLE_HISTORICAL_OPEN_MISSING');
     if(d.open<=position.entryPrice*.95)
      checkpoints.push({reason:'STOP LOSS',at:t,ticker:position.ticker,
-      sourceId:'GOOGLE_CHART_1D_OPEN:'+position.ticker+':'+et.date+':'+hash(d),
+      sourceId:external?external.sourceId+':OPEN':'GOOGLE_CHART_1D_OPEN:'+position.ticker+':'+et.date+':'+hash(d),
       triggerPriceKind:'DAILY_SESSION_OPEN'});
    }
    continue;
   }
-  const b=index.get(t),d=daily.get(et.date);
+  const b=index.get(t),external=supplement?.bar.date===et.date?supplement:null,
+   d=daily.get(et.date)||external?.bar;
   const completeClose=Date.parse(etTime(et.date,close));
   const negativeDaily=certified&&d&&et.date<=dailyEvidence.metrics.lastCompleteDate&&
    completeClose<=end&&[d.open,d.high,d.low,d.close,d.volume].every(Number.isFinite)&&

@@ -1,7 +1,10 @@
-# December 1 historical-proof recovery proposal — awaiting owner approval
+# December 1 historical-proof recovery — owner-approved scope
 
-Status: proposed only. No IBKR evidence has been imported, enabled in a financial
-decision, or relabeled as Google data. No order or order instruction was created.
+The owner explicitly approved this five-bar backfill on December 1. The narrow
+implementation and verification are now authorized. Rollout/import/preflight
+receipts belong in the incident record; approval alone is not an acceptance
+claim. No order or order instruction was created. IBKR evidence retains its
+actual provider identity throughout the historical-proof path.
 
 ## Verified problem
 
@@ -53,7 +56,7 @@ not be inferred for them. These are source-audit observations, not engine
 acceptance, financial events or execution/fill claims. Actual market-data
 payloads remain private and are not published in this repository.
 
-## Exact approval requested
+## Exact approved scope
 
 Authorize a one-time, immutable IBKR historical DAILY evidence backfill for
 November 27 only, limited to CAH, BDX, CHD, AZO and MRSH, for the carried-lot
