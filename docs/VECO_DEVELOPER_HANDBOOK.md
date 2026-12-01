@@ -1,3 +1,28 @@
+## November 30, 2026 — Windows reliability rollout and owner-excluded closes
+
+Handbook update required: YES. The November 28 Windows installation hold below
+was resolved with broker execution evidence and a flat stock-account boundary.
+PR #437's reviewed adapter was installed locally, with private code/state backups,
+on November 30 at 19:14 ET. The restarted bridge reports connected paper execution,
+advancing EOD-first maintenance diagnostics and no unresolved closes. GitHub/Render
+deployment alone did not install this Windows change.
+
+The owner explicitly instructed: "Keep them excluded from published history."
+The exact NOW, BA, NUE and WMT historical setups were retained and terminalized
+locally using verified complete broker executions; the two matching active
+publication retries were retained under owner-exclusion quarantine. No Sheets
+rows, public lifecycle events or delivery-success claims were created. Existing
+historical quarantines and execution evidence remain intact.
+
+After explicit approval of the existing public ngrok destination, the tunnel
+was restored and its local/public identity checks passed. The existing watchdog
+has a fresh healthy heartbeat, but its logs report Telegram notifications are
+not configured. The unchanged stack task next runs December 1 at 08:00 ET and
+requires an awake computer, AC power and the interactive Windows user logged in.
+This is observed infrastructure readiness, not proof of the next natural alert,
+broker fill/publication or EOD cycle. See [the dated rollout record](SMIO_READINESS_2026-11-30.md)
+for evidence, hashes, exclusions, limitations and state-preserving rollback.
+
 ## November 28, 2026 — Reliability rollout authorization and Windows hold
 
 The owner subsequently authorized "merge and deploy" for PRs #436 and #437.
