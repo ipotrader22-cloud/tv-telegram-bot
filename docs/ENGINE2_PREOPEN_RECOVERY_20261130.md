@@ -1,5 +1,18 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## December 1 — Owner-approved five-bar historical recovery
+
+The owner approved the one-time IBKR November 27 DAILY backfill for CAH, BDX,
+CHD, AZO and MRSH. The implementation preserves Google research/current quotes,
+original lots, source provenance, factor rules, portfolio sizing, the real clock
+and financial/email journals. A source packet fingerprint is pinned in code;
+private raw market responses are not committed. The archive is separately keyed
+in the existing source cache, bound to the actual predecessor/lots, and included
+in the immutable preparation fingerprint. IBKR only supplies missing historical
+proofs for the approved date and scope. Targets needing positive evidence still
+require the existing ordered minute scan. Runtime/test/deploy/import/preflight
+acceptance remains a separate verification step and is recorded below when done.
+
 ## December 1 fresh check — daily gap cleared; historical proof still blocked
 
 The 03:25 ET read-only working-cron preflight

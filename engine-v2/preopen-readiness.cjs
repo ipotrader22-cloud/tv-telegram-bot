@@ -16,7 +16,7 @@ function allowedDate(date,now){
   if(sessionEvidence(next).isTradingDay)return date===next;}
  return false;
 }
-async function carriedCoverage({held,daily,source,sourceSession}){
+async function carriedCoverage({held,daily,source,sourceSession,historicalArchive}){
  const hm=sessionEvidence(sourceSession).closeEt.split(':').map(Number);
  const through=etTime(sourceSession,hm[0]*60+hm[1]);
  for(const position of held){
@@ -26,7 +26,7 @@ async function carriedCoverage({held,daily,source,sourceSession}){
    ...require('../scripts/swing-daily-research-inputs').analyze(item.chart,
     // analyze() needs the research date, not a falsified clock.
     item.researchDate,{completedSessionOnly:true})};
-  const request={position,through,dailyBars:evidence.bars,dailyEvidence:evidence};
+  const request={position,through,dailyBars:evidence.bars,dailyEvidence:evidence,...(historicalArchive?{historicalArchive}:{})};
   try{require('./google-target-window.cjs').googleHistoricalExit({...request,bars:[]});}
   catch(error){
    if(error.message!=='GOOGLE_MINUTE_COVERAGE_GAP')throw error;
@@ -74,7 +74,9 @@ async function runReadiness({date,env=process.env,clock=()=>new Date(),sourceOnl
   }});
   if(result.certifiedSymbols+result.unscoredExclusions!==symbols.length)throw Error('READINESS_COVERAGE_INCOMPLETE');
   result.daily='PASS';stage='CARRIED_HISTORY';
-  if(!sourceOnly){result.carriedHistoryCount=await carriedCoverage({held,daily,source:provider,sourceSession});result.carriedHistory='PASS';}
+  if(!sourceOnly){const historicalArchive=await require('./ibkr-historical-proof.cjs').readArchive({url:env.VIXALE_V2_SHADOW_DATABASE_URL,date,previous:prior});
+   result.historicalSupplementBars=historicalArchive?5:0;
+   result.carriedHistoryCount=await carriedCoverage({held,daily,source:provider,sourceSession,historicalArchive});result.carriedHistory='PASS';}
   else result.carriedHistory='NOT_CHECKED';
   result.status=sourceOnly?'HISTORY_SOURCE_READY':'PREOPEN_SOURCE_READY';result.exitCode=0;
  }catch(error){

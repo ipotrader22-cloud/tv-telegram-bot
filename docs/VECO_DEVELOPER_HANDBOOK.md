@@ -1,3 +1,31 @@
+## December 1, 2026 — Approved five-bar IBKR historical proof implementation
+
+Handbook update required: YES. The owner explicitly approved the proposed
+November 27 IBKR historical DAILY backfill for CAH, BDX, CHD, AZO and MRSH.
+`engine-v2/ibkr-historical-proof.cjs` pins the actual approved connector packet
+by SHA-256, validates request/contract/session/OHLCV and reported corporate
+actions, and binds its archive to the actual prior state and original lots.
+Only the December 1 carried-lot proof path may read this private archive.
+Google research, scoring, current quotes, source selectors and decision gates
+remain unchanged. IBKR is never relabeled as Google or used as an order path.
+
+The authenticated one-time importer stores a separately keyed, compressed
+source-evidence envelope through the existing advisory-locked source cache.
+It rejects a frozen preparation, conflicting data, tampering and actual clock
+crossing 09:28 ET. Replay is idempotent. Neighboring Google/IBKR OPEN and CLOSE
+must establish the same price basis and agree on negative-target classification;
+consolidated highs are retained by provider. Positive targets still require
+the existing ordered minute scan. Original entry-day/opening-stop rules apply.
+
+The archive is included in the frozen preparation fingerprint and revalidated
+against the real predecessor at the morning decision and database commit.
+The default runtime rejects all packets except the pinned approved one; only
+synthetic unit/PG integration factories use a separate test pin. Raw connector
+market payloads are private and absent from this repository. Readiness/deploy/
+import acceptance results are recorded in the incident document after rollout.
+Rollback retains all source/financial/outbox history and restores a compatible
+preceding runtime; it may safely block when the required proof is unavailable.
+
 ## December 1, 2026 — Fresh readiness audit and bounded history proposal
 
 Handbook update required: YES. The 03:25 ET read-only working-cron preflight
