@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "recordedAt": "2026-12-01T13:29:31.419Z",
+  "status": "PREOPEN_VERIFIED",
+  "runtime": {
+    "repository": "ipotrader22-cloud/tv-telegram-bot",
+    "branch": "engine-v2-shadow-foundation-20261016",
+    "commit": "e361fd2605f7ec2fa7bde460c2194755ab9988e9",
+    "serviceId": "crn-dbdknsl9fdbs73bfloi0",
+    "deployId": "dep-dc7choe7bikc73c3lg4g",
+    "scheduleUTC": "* 11-15 * * 1-5",
+    "autoDeploy": false,
+    "command": "timeout --signal=TERM 240s node --max-old-space-size=320 engine-v2/staging-cron.cjs"
+  },
+  "checks": {
+    "ci": {
+      "head": "ffcb97ba09e88a335ff5664317853610f818fd61",
+      "runId": 46653848278,
+      "tests": 564,
+      "failed": 0,
+      "skipped": 0,
+      "postgres": "16",
+      "constrainedIndexTests": 6
+    },
+    "isolatedRender": {
+      "serviceId": "srv-dc6rvj29lscs73dauahg",
+      "deployId": "dep-dc7cg9om7kps73duphg0",
+      "head": "ffcb97ba09e88a335ff5664317853610f818fd61",
+      "tests": 87,
+      "failed": 0,
+      "skipped": 0,
+      "syntheticOnly": true,
+      "financialWrites": false,
+      "realEmailSends": false
+    },
+    "scheduledPreparation": {
+      "firstRun": "crn-dbdknsl9fdbs73bfloi0-29935518",
+      "status": "PREOPEN_PREPARED",
+      "successLoggedAt": "2026-12-01T13:18:47.888Z",
+      "secondRun": "crn-dbdknsl9fdbs73bfloi0-29935519",
+      "secondStatus": "PREOPEN_PREPARED"
+    },
+    "storedPreparation": {
+      "audit": "PREOPEN_POST_ROLLOUT_AUDIT",
+      "status": "PASS",
+      "commit": "e361fd2605f7ec2fa7bde460c2194755ab9988e9",
+      "date": "2026-12-01",
+      "preparedAt": "2026-12-01T13:18:40.898Z",
+      "fingerprint": "2eeb0fad37247a58b182efe5e1c77858f4266b4be390368b3250ee0b34541f19",
+      "sourceSession": "2026-11-30",
+      "researchItems": 513,
+      "requestedCandidates": 518,
+      "unscoredExclusions": 5,
+      "googleResearchUnchanged": true,
+      "researchValidation": "PASS",
+      "historicalSupplementBars": 5,
+      "historicalFingerprint": "abbe71b18a2d73f549ccf75ace9802f0236dddf17a9e8becb47133998574cc45",
+      "priorDate": "2026-11-27",
+      "heldCount": 10,
+      "journals": {
+        "clean_runs": {
+          "count": 16,
+          "rowsnewerthanhistoricalimport": 0
+        },
+        "clean_events": {
+          "count": 123,
+          "rowsnewerthanhistoricalimport": 0
+        },
+        "clean_daily_state": {
+          "count": 16,
+          "rowsnewerthanhistoricalimport": 0
+        },
+        "clean_publication_outbox": {
+          "count": 16,
+          "rowsnewerthanhistoricalimport": 0
+        },
+        "staging_pipeline": {
+          "count": 15,
+          "rowsnewerthanhistoricalimport": 0
+        }
+      },
+      "todayDecisions": 0,
+      "readOnly": true,
+      "financialWrites": false,
+      "emailSent": false,
+      "rssMiB": 163
+    },
+    "workbook": {
+      "audit": "WORKBOOK_AND_CONFIGURATION_READINESS",
+      "workbook": {
+        "workbook": "AUTHENTICATED_READ_VERIFIED",
+        "research": "CONFIG_VALID_NOT_PROVIDER_VERIFIED",
+        "emailCredentialPresent": true,
+        "writesPerformed": false
+      },
+      "pipelineEnabled": true,
+      "pricePolicy": "GOOGLE_LATEST_1000_MODEL_V1",
+      "missingCapabilities": [],
+      "emailEnabled": true,
+      "emailRecipientAllowlistMatches": true,
+      "readOnly": true,
+      "financialWrites": false,
+      "emailSent": false
+    }
+  },
+  "invariants": {
+    "googleResearchAndCurrentQuotesPreserved": true,
+    "approvedHistoricalBarsOnly": 5,
+    "modelCapital": 100000,
+    "fixedAllocationPerSlot": 10000,
+    "maximumSlots": 10,
+    "noBackdatedDecisionCreated": true,
+    "financialAndEmailJournalsPreserved": true,
+    "websiteRecoveryDeploymentTriggered": false,
+    "brokerOrdersSubmitted": false
+  },
+  "pendingSessionGates": {
+    "opening": "NOT_DUE_AT_AUDIT",
+    "newDecisionWindowET": "10:00-10:05",
+    "committedPublicationRecoveryUntilET": "10:20",
+    "delivery": "NOT_ATTEMPTED_BY_RECOVERY"
+  },
+  "rollback": {
+    "compatiblePreviousCommit": "57947bc6341c449bee52172f358b4118ec8e9f90",
+    "preserve": [
+      "historical source archive",
+      "clean ledger/history",
+      "preparations",
+      "publication and email outboxes"
+    ],
+    "retainHeapBudgetMiB": 320,
+    "note": "Use a reviewed narrow revert and verify it; the previous runtime has known cache/news limitations and is not certified as a healthy fallback."
+  }
+}

@@ -1,5 +1,16 @@
 # December 1 historical-proof recovery — owner-approved scope
 
+## Implemented and accepted
+
+The five approved bars were imported idempotently with their actual IBKR
+provenance. The real December 1 preparation saved at 08:18 ET includes the
+archive and passes stored-predecessor, source, research and universe validation.
+Financial/state/email-journal row versions remained unchanged by recovery.
+Current acceptance evidence is in the [incident record](ENGINE2_PREOPEN_RECOVERY_20261130.md)
+and [receipt](releases/ENGINE2_PREOPEN_RECOVERY_ACCEPTANCE_20261201.json).
+The original scope/implementation proposal below is retained as the dated
+authorization and validation design, not a pending approval request.
+
 The owner explicitly approved this five-bar backfill on December 1. The narrow
 implementation and verification are now authorized. Rollout/import/preflight
 receipts belong in the incident record; approval alone is not an acceptance

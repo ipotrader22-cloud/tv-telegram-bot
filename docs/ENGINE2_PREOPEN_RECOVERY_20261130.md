@@ -1,5 +1,47 @@
 # Engine 2 preopen recovery — November 30, 2026
 
+## Final accepted preopen state — December 1, 2026
+
+**Today's preparation is saved and verified before the 09:30 ET freeze.**
+The actual scheduled run crn-dbdknsl9fdbs73bfloi0-29935518 returned
+PREOPEN_PREPARED at 08:18:47 ET. The 08:19 run and subsequent scheduled retries
+revalidated the same immutable artifact successfully. The saved preparedAt is
+08:18:40.898 ET, its source session November 30, and its fingerprint is
+2eeb0fad37247a58b182efe5e1c77858f4266b4be390368b3250ee0b34541f19.
+
+Working Engine 2 runtime: e361fd2605f7ec2fa7bde460c2194755ab9988e9, LIVE deploy
+dep-dc7choe7bikc73c3lg4g. Command:
+`timeout --signal=TERM 240s node --max-old-space-size=320 engine-v2/staging-cron.cjs`.
+Schedule `* 11-15 * * 1-5` UTC; original branch and auto-deploy OFF retained.
+No compute-tier increase, main/website recovery deploy or broker activation.
+
+The READ ONLY acceptance audit validated the stored hash, real prior-state
+binding, research attestation and complete membership. There are 513 reviewed
+candidates and five explicit unscored exclusions from 518 stocks; the approved
+five-bar IBKR archive is intact, and Google research/current-quote policy is
+unchanged. Workbook authentication/metadata and enabled pipeline configuration
+passed; no capability is missing and the delivery recipient matches its
+existing allowlist. Recovery did not send an email.
+
+The audit verified zero financial/state/publication/outbox rows with versions
+newer than the historical-source import. Totals remain 16 clean runs, 123
+events, 16 daily states, 16 clean outbox rows and 15 pipeline rows. There is no
+December 1 decision yet. The later opening/10:00 decision and publication/
+delivery gates are not certified in advance or manufactured by this repair.
+
+PR #447 CI run 46653848278 at ffcb97ba09e88a335ff5664317853610f818fd61 passed
+564 tests, zero failed/skipped, actual PostgreSQL 16, plus six constrained-memory
+index tests. Isolated Render deploy dep-dc7cg9om7kps73duphg0 passed 87 synthetic
+tests at that exact head, with no live DB/email/financial writes. The resource
+fix adds a previously missing full-index durable-cache replay regression.
+
+See the [machine-readable acceptance receipt](releases/ENGINE2_PREOPEN_RECOVERY_ACCEPTANCE_20261201.json).
+These are the current results; earlier blocked/rollback/proposal statements
+below are dated incident history. A rollback must preserve all financial/source/
+outbox records, retain the heap budget and be revalidated. Prior compatible
+57947bc has known cache/news limitations; do not call it an accepted healthy
+fallback merely because it can read the data.
+
 ## December 1 at 08:05 ET — Live cached-resume memory failure
 
 The scheduled 07:01 attempt reported NEWS_COVERAGE_INCOMPLETE; later attempts
