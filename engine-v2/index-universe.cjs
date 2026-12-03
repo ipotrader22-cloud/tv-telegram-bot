@@ -3,7 +3,19 @@ const {createHash}=require('node:crypto');
 const snapshot=require('./data/sp500-nasdaq100.json');
 const INDEX_POLICY='SP500_NASDAQ100_V1';
 const SECTOR_BENCHMARKS=['SMH','XLK','XLE','XLC','XLY','XLP','XLF','XLV','XLI','XLB','XLRE','XLU'];
-function indexUniverse(data=snapshot){
+// Reviewed changes take effect together at the next unprocessed decision. Keep the
+// original snapshot byte-for-byte for prior preparations, evidence and replay.
+const activationDate='2026-12-04';
+const replacements=require('./data/index-changes-20261204.json');
+const retired=new Set(replacements.map(change=>change.removed));
+const latest={...snapshot,verifiedAt:'2026-12-03',activationDate,
+ changes:replacements,members:snapshot.members.filter(m=>!retired.has(m.ticker))
+ .concat(replacements.map(change=>change.added)).sort((a,b)=>a.ticker<b.ticker?-1:a.ticker>b.ticker?1:0)};
+function indexUniverseForSession(date){
+ if(typeof date!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(date))throw Error('INDEX_SESSION_REQUIRED');
+ return indexUniverse(date<activationDate?snapshot:latest);
+}
+function indexUniverse(data=latest){
  if(data?.schemaVersion!==1||data.policy!==INDEX_POLICY||!Array.isArray(data.members))
   throw Error('INDEX_UNIVERSE_INVALID');
  const members=data.members,seen=new Set();
@@ -27,4 +39,4 @@ function indexUniverse(data=snapshot){
   membership:{policy:INDEX_POLICY,verifiedAt:data.verifiedAt,holdingsAsOf:data.holdingsAsOf,
    counts,hash:createHash('sha256').update(JSON.stringify(data)).digest('hex')}};
 }
-module.exports={INDEX_POLICY,SECTOR_BENCHMARKS,indexUniverse};
+module.exports={INDEX_POLICY,SECTOR_BENCHMARKS,indexUniverse,indexUniverseForSession};

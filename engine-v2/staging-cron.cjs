@@ -103,6 +103,7 @@ async function runScheduled({env=process.env,clock=()=>new Date(),createWorker}=
   const result=done('BLOCKED',phase==='PREOPEN_PREPARATION'?safePreopenFailure(error):reasons[phase]||'STAGING_RUN_FAILED',1);
   if(result.reason==='STAGING_GOOGLE_DAILY_SESSION_MISSING'){
    const valid=v=>typeof v==='string'&&/^20\d\d-\d\d-\d\d$/.test(v);
+   if(typeof error.ticker==='string'&&Object.hasOwn(require('./google-finance-chart-source.cjs').SYMBOLS,error.ticker))result.ticker=error.ticker;
    if(valid(error.expectedSession))result.expectedSession=error.expectedSession;
    if(valid(error.observedSession))result.observedSession=error.observedSession;
   }

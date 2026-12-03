@@ -51,7 +51,7 @@ async function runReadiness({date,env=process.env,clock=()=>new Date(),sourceOnl
   const sourceSession=previousSession(date),hm=sessionEvidence(sourceSession).closeEt.split(':').map(Number);
   if(Date.parse(etTime(sourceSession,hm[0]*60+hm[1]))>Date.parse(result.checkedAt))throw Error('READINESS_SESSION_NOT_COMPLETED');
   result.sourceSession=sourceSession;
-  const universe=parseV2Universe(env.VIXALE_V2_RESEARCH_UNIVERSE);
+  const universe=parseV2Universe(env.VIXALE_V2_RESEARCH_UNIVERSE,{date});
   const symbols=[...new Set(universe.symbols||[...universe.candidates,...universe.benchmarks])];
   result.requiredSymbols=symbols.length;result.certifiedSymbols=0;result.unscoredExclusions=0;
   let prior=null;
@@ -84,6 +84,8 @@ async function runReadiness({date,env=process.env,clock=()=>new Date(),sourceOnl
    'READINESS_SESSION_NOT_COMPLETED','READINESS_BENCHMARK_INCOMPLETE','READINESS_COVERAGE_INCOMPLETE']);
   result.stage=stage;result.reason=fixed.has(error?.message)?error.message:
    stage==='DATABASE'?'STAGING_PREOPEN_LEDGER_UNAVAILABLE':safePreopenFailure(error);
+  if(result.reason==='STAGING_GOOGLE_DAILY_SESSION_MISSING'&&
+     typeof error.ticker==='string'&&Object.hasOwn(require('./google-finance-chart-source.cjs').SYMBOLS,error.ticker))result.ticker=error.ticker;
   for(const key of ['expectedSession','observedSession'])
    if(typeof error?.[key]==='string'&&/^20\d\d-\d\d-\d\d$/.test(error[key]))result[key]=error[key];
  }

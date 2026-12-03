@@ -90,3 +90,21 @@ test('full-index durable-cache replay preserves research and stays within the 51
  assert.equal(batch.items.length,516);validateUniverseCoverage(replay.collection.artifact,{required:true});
  if(process.platform==='linux')assert.ok(process.resourceUsage().maxRSS<440*1024,'cache replay must leave headroom in a 512 MiB worker');
 });
+
+test('December 4 review rolls membership forward while historical coverage retains the pinned hash',()=>{
+ const old=indexUniverse(require('./data/sp500-nasdaq100.json'));
+ const before=parseV2Universe(INDEX_POLICY,{date:'2026-12-03'});
+ const next=parseV2Universe(INDEX_POLICY,{date:'2026-12-04'});
+ assert.deepEqual(before,old);
+ assert.deepEqual(before.candidates.filter(t=>!next.candidates.includes(t)),['AES','TECH']);
+ assert.deepEqual(next.candidates.filter(t=>!before.candidates.includes(t)),['RKT','SN']);
+ assert.deepEqual(next.membership.counts,old.membership.counts);
+ assert.deepEqual([next.sectorByTicker.SN,next.sectorByTicker.RKT],['XLY','XLF']);
+ for(const t of ['AES','TECH','SN','RKT'])assert.ok(googleIdentity(t));
+ for(const [date,u] of [['2026-12-03',before],['2026-12-04',next]]){
+  const a={date,candidates:u.candidates,universeCoverage:{membership:u.membership,
+   requested:u.candidates,reviewed:u.candidates,exclusions:[]}};
+  validateUniverseCoverage(a,{required:true});
+  assert.throws(()=>validateUniverseCoverage({...a,date:date=== '2026-12-04'?'2026-12-03':'2026-12-04'}),/COVERAGE_INVALID/);
+ }
+});

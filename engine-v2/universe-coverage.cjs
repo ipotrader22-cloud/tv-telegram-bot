@@ -1,10 +1,10 @@
 'use strict';
-const {indexUniverse}=require('./index-universe.cjs');
+const {indexUniverseForSession}=require('./index-universe.cjs');
 const {previousSession}=require('../scripts/swing-market-calendar');
 function validateUniverseCoverage(artifact,{required=false}={}){
  const c=artifact?.universeCoverage;
  if(!c){if(required)throw Error('INDEX_UNIVERSE_COVERAGE_MISSING');return;}
- const expected=indexUniverse(),bad=()=>{throw Error('INDEX_UNIVERSE_COVERAGE_INVALID')};
+ const expected=indexUniverseForSession(artifact.date),bad=()=>{throw Error('INDEX_UNIVERSE_COVERAGE_INVALID')};
  if(c.membership?.hash!==expected.membership.hash||
     JSON.stringify(c.requested)!==JSON.stringify(expected.candidates)||
     JSON.stringify(c.reviewed)!==JSON.stringify(artifact.candidates)||!Array.isArray(c.exclusions))bad();

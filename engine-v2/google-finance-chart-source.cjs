@@ -9,6 +9,7 @@ const {sessionEvidence}=require('./nyse-session-adapter.cjs');
 const {boundedMap}=require('./bounded-map.cjs');
 const {indexUniverse,SECTOR_BENCHMARKS}=require('./index-universe.cjs');
 const SYMBOLS=Object.freeze({
+ ...indexUniverse(require('./data/sp500-nasdaq100.json')).exchanges,
  ...indexUniverse().exchanges,
  ...Object.fromEntries(SECTOR_BENCHMARKS.map(t=>[t,t==='SMH'?'NASDAQ':'NYSEARCA'])),
  AMD:'NASDAQ',NVDA:'NASDAQ',AVGO:'NASDAQ',MU:'NASDAQ',AMAT:'NASDAQ',
@@ -157,7 +158,7 @@ function createGoogleChartSource({fetchFn=fetch,concurrency=1,allowShortHistory=
     source:'GOOGLE_FINANCE_CHART_1DAY',rawHash:s.sourceHash};
    if(s.rows.at(-1)?.date!==sourceDate){
     const error=Error('GOOGLE_CHART_DAILY_SESSION_MISSING');
-    error.expectedSession=sourceDate;error.observedSession=s.rows.at(-1)?.date||null;
+    error.ticker=s.ticker;error.expectedSession=sourceDate;error.observedSession=s.rows.at(-1)?.date||null;
     throw error;
    }
    if(!allowShortHistory&&s.rows.length<200)throw Error('GOOGLE_CHART_DAILY_HISTORY_INCOMPLETE');

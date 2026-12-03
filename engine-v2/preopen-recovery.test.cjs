@@ -26,11 +26,11 @@ test('missing Nov 27 daily session stays blocked with expected/observed dates, n
  let calls=0;
  const source=createGoogleChartSource({fetchFn:async()=>{calls++;return chartResponse(daily('2026-11-27'));}});
  await assert.rejects(source.getDailyMany({tickers:['AAPL'],date:'2026-11-30'}),e=>{
-  assert.equal(e.message,'GOOGLE_CHART_DAILY_SESSION_MISSING');assert.equal(e.expectedSession,'2026-11-27');assert.equal(e.observedSession,'2026-11-25');return true;
+  assert.equal(e.message,'GOOGLE_CHART_DAILY_SESSION_MISSING');assert.equal(e.ticker,'AAPL');assert.equal(e.expectedSession,'2026-11-27');assert.equal(e.observedSession,'2026-11-25');return true;
  });assert.equal(calls,1);
- const error=Object.assign(Error('GOOGLE_CHART_DAILY_SESSION_MISSING'),{expectedSession:'2026-11-27',observedSession:'2026-11-25'});
+ const error=Object.assign(Error('GOOGLE_CHART_DAILY_SESSION_MISSING'),{ticker:'AAPL',expectedSession:'2026-11-27',observedSession:'2026-11-25'});
  const result=await runScheduled({env,clock:()=>new Date('2026-11-30T14:27:00Z'),createWorker:()=>({status:()=>({enabled:true,missing:[]}),prepare:async()=>{throw error},tick:()=>assert.fail('no decision without preparation')})});
- assert.equal(result.reason,'STAGING_GOOGLE_DAILY_SESSION_MISSING');assert.equal(result.expectedSession,'2026-11-27');assert.equal(result.observedSession,'2026-11-25');
+ assert.equal(result.reason,'STAGING_GOOGLE_DAILY_SESSION_MISSING');assert.equal(result.ticker,'AAPL');assert.equal(result.expectedSession,'2026-11-27');assert.equal(result.observedSession,'2026-11-25');
 });
 test('retry cap, access/semantic rejection and actual clock deadline are enforced',async()=>{
  let calls=0;
