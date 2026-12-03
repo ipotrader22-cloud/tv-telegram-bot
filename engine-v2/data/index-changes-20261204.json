@@ -1,0 +1,14 @@
+[
+  {
+    "effectiveDate": "2026-12-02",
+    "source": "https://www.spglobal.com/spdji/en/documents/indexnews/announcements/20261123-1485689/1485689_aes54val6hzo.pdf",
+    "removed": "AES",
+    "added": {"ticker":"SN","name":"SharkNinja Inc.","exchange":"NYSE","sector":"Consumer Discretionary","sectorBenchmark":"XLY","taxonomy":"GICS","indices":["SP500"]}
+  },
+  {
+    "effectiveDate": "2026-12-04",
+    "source": "https://press.spglobal.com/2026-12-01-Rocket-Companies-Set-to-Join-S-P-500",
+    "removed": "TECH",
+    "added": {"ticker":"RKT","name":"Rocket Companies Inc.","exchange":"NYSE","sector":"Financials","sectorBenchmark":"XLF","taxonomy":"GICS","indices":["SP500"]}
+  }
+]

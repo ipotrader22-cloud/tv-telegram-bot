@@ -10,12 +10,13 @@ const {createGoogleChartSource}=require('./google-finance-chart-source.cjs');
 const {SECTOR_BENCHMARKS}=require('./index-universe.cjs');
 function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=()=>new Date(),completedSessionOnly=false,sourcePolicy='YAHOO',retryOptions,sourceCache}={}){
  if(!['YAHOO','GOOGLE'].includes(sourcePolicy))throw Error('RESEARCH_PROVIDER_POLICY_INVALID');
- const configured=parseV2Universe(universeCsv),allCandidates=configured.candidates;
- sectorByTicker=configured.sectorByTicker||sectorByTicker;
- if(allCandidates.some(t=>!SECTOR_BENCHMARKS.includes(sectorByTicker?.[t])))throw Error('RESEARCH_SECTOR_MAPPING_INCOMPLETE');
- const benchmarks=[...new Set([...configured.benchmarks,...allCandidates.map(t=>sectorByTicker[t])])];
- const symbols=[...allCandidates,...benchmarks];
+ const initial=parseV2Universe(universeCsv);
+ if(!initial.membership&&initial.candidates.some(t=>!SECTOR_BENCHMARKS.includes(sectorByTicker?.[t])))throw Error('RESEARCH_SECTOR_MAPPING_INCOMPLETE');
  return async function prepareProviders({date}){
+  const configured=initial.membership?parseV2Universe(universeCsv,{date}):initial;
+  const allCandidates=configured.candidates,sectors=configured.sectorByTicker||sectorByTicker;
+  const benchmarks=[...new Set([...configured.benchmarks,...allCandidates.map(t=>sectors[t])])];
+  const symbols=[...allCandidates,...benchmarks];
   const data=[],companies=[],exclusions=[];
   let candidates=[...allCandidates];
   if(sourcePolicy==='GOOGLE'){
@@ -71,7 +72,7 @@ function createResearchRuntime({universeCsv,sectorByTicker,fetchFn=fetch,clock=(
   const at=clock().toISOString();
   const news=await collectNewsCoverage({companies,date,runAt:at,at,fetchFn,concurrency:configured.membership?6:1,retryOptions});
   if(!news.complete)throw Error('NEWS_COVERAGE_FAILED');
-  const researchProvider=createAutonomousResearchProvider({universeCsv:candidates.join(','),sectorByTicker,artifactProvider:{getArtifact:async()=>artifact},newsProvider:{collect:async()=>news}});
+  const researchProvider=createAutonomousResearchProvider({universeCsv:candidates.join(','),sectorByTicker:sectors,artifactProvider:{getArtifact:async()=>artifact},newsProvider:{collect:async()=>news}});
   const quotes=sourcePolicy==='GOOGLE'?null:createYahooMinuteProvider({fetchFn});
   return {researchProvider,collection:{artifact,news},quoteProvider:quotes,openProvider:quotes,
    targetProvider:sourcePolicy==='GOOGLE'?null:createTargetWindowProvider({fetchFn})};

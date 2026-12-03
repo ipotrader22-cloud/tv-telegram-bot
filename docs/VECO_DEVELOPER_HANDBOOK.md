@@ -4770,3 +4770,21 @@ fetches active lots, closed lots and candidates only for the latest joined
 session, in the same statement. Check the query and startup readback on the
 shadow Render services before certifying recovery. Legacy imported valuation
 certification is independent of this clean-state read path.
+
+### Engine 2 daily-session failure on December 3, 2026
+
+The November 8 pinned index still requested AES and TECH. Both stopped trading
+before December 2 opened. A direct read of all 133 Google daily-chart groups
+found those two series ending December 1. Daily research uses the chart RPC;
+the quote worksheet supplies morning prices and openings. Neither a spreadsheet
+refresh nor another request for a nonexistent candle repairs this failure.
+
+From the December 4 decision, apply the reviewed S&P substitutions AES → SN
+(NYSE, XLY) and TECH → RKT (NYSE, XLF). The effective dates and index notices
+are in `engine-v2/data/index-changes-20261204.json`. Older decisions retain
+their original manifest and hash. Preserve both retired symbol identities for
+historical evidence. Provision new quote rows before rollout. A missing session
+for a still-active name blocks preparation and reports its verified ticker.
+Membership removal alone never closes a carried lot. Preserve immutable runs,
+source caches and quote rows during rollback. Once new membership evidence is
+stored, keep a reader capable of validating its hash.
