@@ -1,3 +1,10 @@
+## 2026-12-03 — Proposed signed-in Options navigation
+
+- Feature branch `fix/options-signed-in-navigation-20261203`, based on `d10c04a26c48ca846dae4cff3a461072ed0bbfec`.
+- `app.js` reuses existing dashboard authorization for the public Options GET/HEAD route; `website_oct6_user_friendliness_refinement.js` rewrites only the two Options navigation links when authorized. Public indexing remains enabled and HTML varies by Cookie with no-store.
+- V8 syntax compilation and isolated actual-source tests: six middleware cases and two EN/RU link fixtures passed. Full repository CI, deployment and authenticated browser QA not yet verified. Existing viewer authorization, subscription flows, data and trading behavior unchanged. Handbook and regression test updated.
+- This is proposed source work, not a replacement for the deployed-state manifest selected by MASTER-INDEX. Central export/upload not performed.
+
 ## 2026-11-08 — Engine 2 Swing production rollout
 
 PR #379 merged; production code `402931e73904e6e2b39de342212dc04a1fc88afa`, final ENGINE2 deployment `dep-dbo8frpsrm7s73b8ip20` Live at 14:32:54 UTC. Authenticated EN/RU page/API parity, actual LEGACY rollback and ENGINE2 restoration passed. November 6 snapshot: zero active, five candidates, model P&L -1011.37. Production data access is read-only. See `PROJECT-SOURCE-OF-TRUTH/VIXALE-WEBSITE-CURRENT-STATE-2026-11-08-ENGINE2.md` and `docs/releases/ENGINE2_SWING_ROLLOUT.md`. Monday market-cycle completion is not asserted.
