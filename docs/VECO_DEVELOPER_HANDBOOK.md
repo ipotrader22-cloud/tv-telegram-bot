@@ -1,3 +1,16 @@
+## December 3, 2026 — Signed-in Options overview navigation (proposed)
+
+The public Options overview remains available at `/trading-systems/options`.
+On that page only, the existing dashboard authorization determines whether the
+header Options link and the Options family-navigation tab point to
+`/trading-systems/options/viewer`. Anonymous or invalid sessions retain the
+public destination. This is a navigation-only change: the viewer route's
+existing authorization is still enforced; subscription/access links, EN/RU
+labels, trading data and broker behavior are unchanged. Session-dependent HTML
+is private/no-store and varies by Cookie without disabling public indexing.
+Rollback: revert the navigation PR; no data rollback. Deployment and signed-in
+live-browser verification are not yet recorded.
+
 ## November 30, 2026 — Private watchdog Telegram setup
 
 Handbook update required: YES. The local watchdog's original hidden-console
