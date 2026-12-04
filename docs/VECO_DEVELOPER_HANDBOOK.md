@@ -715,6 +715,22 @@ procedure: GitHub Issue #341. The Oct 22 EQT/RTX historical events were
 not retroactively reconstructed by this fix; stale queued callbacks
 require separate execution/close evidence review before any replay.
 
+## Dashboard session persistence and Options navigation (December 2026 amendment to ADR-024)
+
+Authenticated GET/HEAD requests to the Options product URL open the same-host
+protected Options viewer. Anonymous visitors keep the public product page.
+Direct viewer links return to the viewer after login. Swing, Options, Day
+Trading and the owner dashboard share the existing website login flow.
+
+Dashboard cookies persist across browser restarts. The server issues a 400-day
+signed expiry and refreshes it on authorized page visits when at least a day
+can be gained. Viewer-code expiry and revocation remain authoritative. Owner
+admin access uses a distinct signed Strict cookie. Existing valid owner and
+viewer cookies migrate on use. Both logout routes clear the host's credentials.
+Browsers may remove site data earlier. EN and RU hosts remain separate, as does
+the external ES monitor's authentication. The prior fixed session-hours setting
+is superseded. No production setting, workbook or schema change is needed.
+
 ## Issue #337 / ADR-024 — Session-aware Day Trading return (2026-10-22)
 
 Connected Chrome reproduced the owner's same-host flow on EN and RU: an

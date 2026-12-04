@@ -18,9 +18,9 @@ const app = express();
 
 app.set('trust proxy', 1);
 
-// Preloaded website modules rewrite the Day product URL before app routes run.
+// Website preloads rewrite product URLs before app routes run.
 // Use originalUrl so an existing session returns to its protected working view.
-app.use(restoreDayTradingDashboard);
+app.use(restoreTradingDashboard);
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -156,7 +156,8 @@ const DASHBOARD_ACCESS_REQUESTS_HEADERS = ['ID', 'Requested At', 'Name', 'Email'
 const DASHBOARD_ACCESS_CODES_SHEET = 'Dashboard Access Codes';
 const DASHBOARD_ACCESS_CODES_HEADERS = ['ID', 'Code', 'Name', 'Email', 'Created At', 'Expires At', 'Status', 'Last Login At', 'Source Request ID', 'Telegram'];
 const DASHBOARD_VIEWER_DEFAULT_DAYS = Math.max(1, Math.min(365, Math.floor(envNumber('DASHBOARD_VIEWER_DEFAULT_DAYS', 30))));
-const DASHBOARD_SESSION_HOURS = Math.max(1, Math.min(168, Math.floor(envNumber('DASHBOARD_SESSION_HOURS', 12))));
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DASHBOARD_COOKIE_LIFETIME_MS = 400 * DAY_MS;
 const DASHBOARD_ACCESS_CACHE_MS = Math.max(5_000, Math.min(300_000, Math.floor(envNumber('DASHBOARD_ACCESS_CACHE_MS', 30_000))));
 let dashboardAccessCodeCache = { loadedAt: 0, codes: [] };
 const OPTION_PROOFS_DIR = String(process.env.OPTION_PROOFS_DIR || '').trim();
@@ -1482,9 +1483,7 @@ function createDashboardSession(role, subject, expiresAtMs) {
   return `${payload}.${signature}`;
 }
 
-function readDashboardSession(req) {
-  const cookies = parseCookies(req);
-  const token = String(cookies.vixale_dashboard_session || '').trim();
+function readSignedSession(token) {
   const secret = dashboardSessionSecret();
   if (!token || !secret || !token.includes('.')) return null;
 
@@ -1506,13 +1505,24 @@ function readDashboardSession(req) {
 function setDashboardSessionCookie(res, role, subject, expiresAtMs) {
   const token = createDashboardSession(role, subject, expiresAtMs);
   if (!token) return;
-  const maxAge = Math.max(60_000, Number(expiresAtMs) - Date.now());
-  res.cookie('vixale_dashboard_session', token, {
+  const maxAge = Math.max(0, expiresAtMs - Date.now());
+  const admin = role === 'admin';
+  res.cookie(admin ? 'vixale_admin_key' : 'vixale_dashboard_session', token, {
     httpOnly: true,
     secure: true,
-    sameSite: 'lax',
+    sameSite: admin ? 'strict' : 'lax',
     maxAge,
   });
+}
+
+function setOwnerSessionCookies(res) {
+  const expiresAt = Date.now() + DASHBOARD_COOKIE_LIFETIME_MS;
+  setDashboardSessionCookie(res, 'owner', 'owner', expiresAt);
+  setDashboardSessionCookie(res, 'admin', 'owner', expiresAt);
+}
+
+function validAdminCookie(token) {
+  return safeSecretEquals(token, OWNER_DASHBOARD_KEY) || readSignedSession(token)?.role === 'admin';
 }
 
 function clearDashboardSessionCookie(res) {
@@ -1540,30 +1550,48 @@ function isAdminAuthorized(req) {
   const keyFromCookie = String(cookies.vixale_admin_key || '').trim();
   const adminKey = String(OWNER_DASHBOARD_KEY || '').trim();
 
-  return Boolean(adminKey) && (safeSecretEquals(keyFromQuery, adminKey) || safeSecretEquals(keyFromCookie, adminKey));
+  return Boolean(adminKey) && (safeSecretEquals(keyFromQuery, adminKey) || validAdminCookie(keyFromCookie));
 }
 
-async function getDashboardAuthorization(req) {
-  const ownerKey = String(OWNER_DASHBOARD_KEY || '').trim();
+async function getDashboardAuthorization(req, res) {
   const cookies = parseCookies(req);
-  const adminCookie = String(cookies.vixale_admin_key || '').trim();
-  if (ownerKey && safeSecretEquals(adminCookie, ownerKey)) {
-    return { authorized: true, role: 'owner', subject: 'owner' };
+  const admin = validAdminCookie(cookies.vixale_admin_key);
+  const session = readSignedSession(cookies.vixale_dashboard_session);
+  let authorization;
+  let expiresAt = Date.now() + DASHBOARD_COOKIE_LIFETIME_MS;
+  if (admin || session?.role === 'owner') {
+    authorization = { authorized: true, role: 'owner', subject: 'owner' };
+  } else if (session?.role === 'viewer' && session.sub) {
+    try {
+      const code = await findDashboardAccessCodeById(session.sub);
+      if (!isDashboardAccessCodeActive(code)) return { authorized: false };
+      authorization = { authorized: true, role: 'viewer', subject: code.id, viewer: code };
+      expiresAt = Math.min(expiresAt, Date.parse(code.expires_at));
+    } catch (error) {
+      console.error('Dashboard viewer authorization error:', error);
+      return { authorized: false, unavailable: true };
+    }
+  } else {
+    return { authorized: false };
   }
 
-  const session = readDashboardSession(req);
-  if (!session) return { authorized: false, role: '', subject: '' };
-  if (session.role === 'owner') return { authorized: true, role: 'owner', subject: 'owner' };
-  if (session.role !== 'viewer' || !session.sub) return { authorized: false, role: '', subject: '' };
-
-  try {
-    const code = await findDashboardAccessCodeById(session.sub);
-    if (!isDashboardAccessCodeActive(code)) return { authorized: false, role: '', subject: '' };
-    return { authorized: true, role: 'viewer', subject: code.id, viewer: code };
-  } catch (error) {
-    console.error('Dashboard viewer authorization error:', error);
-    return { authorized: false, role: '', subject: '' };
+  if (res && (req.method === 'GET' || req.method === 'HEAD')) {
+    // Refresh on a page visit once the new expiry gains at least one day.
+    // Only a Strict admin credential can renew administrative privileges.
+    const currentExpiry = (session?.exp || 0) * 1000;
+    const gained = expiresAt - currentExpiry;
+    if (session?.role !== authorization.role || gained >= DAY_MS ||
+        (currentExpiry - Date.now() < DAY_MS && gained >= 1000)) {
+      setDashboardSessionCookie(res, authorization.role, authorization.subject, expiresAt);
+    }
+    if (admin) {
+      const strictSession = readSignedSession(cookies.vixale_admin_key);
+      if (!strictSession || expiresAt - strictSession.exp * 1000 >= DAY_MS) {
+        setDashboardSessionCookie(res, 'admin', 'owner', expiresAt);
+      }
+    }
   }
+  return authorization;
 }
 
 function isQuoteBridgeAuthorized(req) {
@@ -9690,7 +9718,7 @@ function renderLoginHtml(errorMessage = '', nextPath = '') {
     <h1>Dashboard access</h1>
     <p>Enter your viewer code or owner password. A viewer code opens the read-only pages approved for your account.</p>
     <form method="POST" action="/dashboard-login">
-      ${nextPath === "/trading-systems/swing-trading" ? '<input type="hidden" name="next" value="/trading-systems/swing-trading" />' : ""}
+      ${safeSwingReturnPath(nextPath) ? '<input type="hidden" name="next" value="' + escapeHtml(nextPath) + '" />' : ""}
       <label for="password">Password or access code</label>
       <input id="password" name="password" type="password" autocomplete="one-time-code" autofocus />
       <button type="submit">Open Dashboard</button>
@@ -13675,32 +13703,40 @@ app.get('/trading-systems', (req, res) => {
   res.status(200).send(renderTradingSystemsHtml());
 });
 
-// Issue #337: restore the authenticated working view on Day Trading navigation.
-async function restoreDayTradingDashboard(req, res, next, authorize = getDashboardAuthorization) {
+// Resolve product navigation against the original, same-host URL.
+async function restoreTradingDashboard(req, res, next, authorize = getDashboardAuthorization) {
   const requestedPath = String(req.originalUrl || req.url || '').split('?')[0];
-  if (!['GET', 'HEAD'].includes(req.method) || requestedPath !== '/trading-systems/day-trading') return next();
+  const destinations = {
+    '/trading-systems/day-trading': '/dashboard',
+    '/trading-systems/options': '/trading-systems/options/viewer',
+  };
+  const destination = Object.hasOwn(destinations, requestedPath) && destinations[requestedPath];
+  if (!destination || !['GET', 'HEAD'].includes(req.method)) return next();
   // Both the public response and the redirect vary by session. Never cache either.
   setPrivateNoStoreHeaders(res);
   res.vary('Cookie');
   try {
-    if ((await authorize(req)).authorized) return res.redirect(302, '/dashboard');
+    const authorization = await authorize(req, res);
+    if (authorization.unavailable) return res.status(503).send('Authentication temporarily unavailable.');
+    if (authorization.authorized) return res.redirect(302, destination);
     return next();
   } catch (error) {
-    console.error('Day Trading authorization unavailable.');
+    console.error('Trading page authorization unavailable.');
     return res.status(503).send('Authentication temporarily unavailable.');
   }
 }
 
 // Issue #331: authorize before loading or rendering Swing portfolio data.
 function safeSwingReturnPath(value) {
-  return value === '/trading-systems/swing-trading' ? value : '';
+  return ['/trading-systems/swing-trading', '/trading-systems/options/viewer'].includes(value) ? value : '';
 }
 
 async function requireSwingAuthorization(req, res, next, authorize = getDashboardAuthorization) {
   setPrivateNoStoreHeaders(res);
   res.vary('Cookie');
   try {
-    const authorization = await authorize(req);
+    const authorization = await authorize(req, req.path === '/api/swing-leaders' ? undefined : res);
+    if (authorization.unavailable) return res.status(503).send('Authentication temporarily unavailable.');
     if (authorization.authorized) return next();
     if (req.path === '/api/swing-leaders') {
       return res.status(401).json({ ok: false, error: 'swing_unauthorized' });
@@ -13722,7 +13758,8 @@ app.get('/risk-management', (req, res) => {
 
 app.get('/login', async (req, res) => {
   setPrivateNoStoreHeaders(res);
-  const authorization = await getDashboardAuthorization(req);
+  const authorization = await getDashboardAuthorization(req, res);
+  if (authorization.unavailable) return res.status(503).send('Authentication temporarily unavailable.');
   const nextPath = safeSwingReturnPath(req.query.next);
   if (authorization.authorized) return res.redirect(nextPath || '/dashboard');
   res.status(200).send(renderLoginHtml('', nextPath));
@@ -14026,14 +14063,7 @@ app.post('/admin-login', (req, res) => {
     return res.status(401).send(renderAdminLoginHtml('Incorrect owner password.'));
   }
 
-  const expiresAt = Date.now() + DASHBOARD_SESSION_HOURS * 60 * 60 * 1000;
-  res.cookie('vixale_admin_key', adminKey, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'strict',
-    maxAge: DASHBOARD_SESSION_HOURS * 60 * 60 * 1000,
-  });
-  setDashboardSessionCookie(res, 'owner', 'owner', expiresAt);
+  setOwnerSessionCookies(res);
 
   return res.redirect('/admin/live');
 });
@@ -14050,12 +14080,7 @@ app.get('/admin/live', async (req, res) => {
     const adminKey = String(OWNER_DASHBOARD_KEY || '').trim();
 
     if (keyFromQuery === adminKey) {
-      res.cookie('vixale_admin_key', adminKey, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        maxAge: DASHBOARD_SESSION_HOURS * 60 * 60 * 1000,
-      });
+      setOwnerSessionCookies(res);
 
       return res.redirect('/admin/live');
     }
@@ -14064,6 +14089,7 @@ app.get('/admin/live', async (req, res) => {
       return res.redirect('/admin/login');
     }
 
+    await getDashboardAuthorization(req, res);
     const data = await getOwnerDashboardData();
     data.option_journal = { trades: [], error: false };
     data.dashboard_access = { requests: [], codes: [], configured: false, error: false };
@@ -14238,14 +14264,7 @@ app.post('/dashboard-login', async (req, res) => {
   const ownerKey = String(OWNER_DASHBOARD_KEY || '').trim();
 
   if (safeSecretEquals(password, ownerKey)) {
-    const expiresAt = Date.now() + DASHBOARD_SESSION_HOURS * 60 * 60 * 1000;
-    setDashboardSessionCookie(res, 'owner', 'owner', expiresAt);
-    res.cookie('vixale_admin_key', ownerKey, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      maxAge: DASHBOARD_SESSION_HOURS * 60 * 60 * 1000,
-    });
+    setOwnerSessionCookies(res);
     return res.redirect(nextPath || '/dashboard');
   }
 
@@ -14255,8 +14274,9 @@ app.post('/dashboard-login', async (req, res) => {
       return res.status(401).send(renderLoginHtml('Incorrect, disabled, or expired access code.', nextPath));
     }
 
+    res.clearCookie('vixale_admin_key', { httpOnly: true, secure: true, sameSite: 'strict' });
     const codeExpiresAt = Date.parse(viewerCode.expires_at);
-    const sessionExpiresAt = Math.min(codeExpiresAt, Date.now() + DASHBOARD_SESSION_HOURS * 60 * 60 * 1000);
+    const sessionExpiresAt = Math.min(codeExpiresAt, Date.now() + DASHBOARD_COOKIE_LIFETIME_MS);
     setDashboardSessionCookie(res, 'viewer', viewerCode.id, sessionExpiresAt);
     void touchDashboardViewerCodeLogin(viewerCode);
     return res.redirect(nextPath || '/dashboard');
@@ -14300,21 +14320,15 @@ app.get('/dashboard', async (req, res) => {
     const ownerKey = String(OWNER_DASHBOARD_KEY || '').trim();
 
     if (keyFromQuery && safeSecretEquals(keyFromQuery, ownerKey)) {
-      const expiresAt = Date.now() + DASHBOARD_SESSION_HOURS * 60 * 60 * 1000;
-      setDashboardSessionCookie(res, 'owner', 'owner', expiresAt);
-      res.cookie('vixale_admin_key', ownerKey, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        maxAge: DASHBOARD_SESSION_HOURS * 60 * 60 * 1000,
-      });
+      setOwnerSessionCookies(res);
       return res.redirect('/dashboard');
     }
 
-    const authorization = await getDashboardAuthorization(req);
+    const authorization = await getDashboardAuthorization(req, res);
+    if (authorization.unavailable) return res.status(503).send('Authentication temporarily unavailable.');
     if (!authorization.authorized) {
-      clearDashboardSessionCookie(res);
-      return res.redirect('/login');
+      const nextPath = safeSwingReturnPath(req.originalUrl.split('?')[0]);
+      return res.redirect(nextPath ? '/login?next=' + encodeURIComponent(nextPath) : '/login');
     }
 
     const data = await getDashboardData();
@@ -14398,9 +14412,9 @@ module.exports.__test = {
   generateDashboardAccessCode,
   isDashboardAccessCodeActive,
   createDashboardSession,
-  readDashboardSession,
+  readDashboardSession: req => readSignedSession(parseCookies(req).vixale_dashboard_session),
   getDashboardAuthorization,
-  restoreDayTradingDashboard,
+  restoreTradingDashboard,
   requireSwingAuthorization,
   safeSwingReturnPath,
   displayTradeId,
