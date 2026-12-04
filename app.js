@@ -13696,7 +13696,8 @@ async function restoreDayTradingDashboard(req, res, next, authorize = getDashboa
 async function resolveOptionsNavigationAccess(req, res, next, authorize = getDashboardAuthorization) {
   const requestedPath = String(req.originalUrl || req.url || '').split('?')[0];
   if (!['GET', 'HEAD'].includes(req.method) || requestedPath !== '/trading-systems/options') return next();
-  setPrivateNoStoreHeaders(res);
+  // Keep the commercial overview indexable while preventing shared session caching.
+  res.set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
   res.vary('Cookie');
   try {
     res.locals.vixaleOptionsViewerAuthorized = (await authorize(req)).authorized === true;
