@@ -470,7 +470,21 @@ function injectAssets(html) {
   return out;
 }
 
-function refineHtml(html, path, locale, query = {}) {
+function linkAuthorizedOptionsNavigation(html) {
+  let out = html;
+  for (const [tag, className] of [["div", "vx-unified-public-nav"], ["nav", "vx-options-family-nav"]]) {
+    const range = rangeByClass(out, tag, className);
+    if (!range) continue;
+    const inner = out.slice(range.openEnd, range.closeStart).replace(
+      /(<a\b[^>]*\bhref=)(["'])\/trading-systems\/options\2/gi,
+      '$1$2/trading-systems/options/viewer$2'
+    );
+    out = replaceInner(out, range, inner);
+  }
+  return out;
+}
+
+function refineHtml(html, path, locale, query = {}, optionsViewerAuthorized = false) {
   if (typeof html !== "string") return html;
   let out = refineNavigation(html, path, locale);
   if (path === "/") out = refineHome(out, locale);
@@ -480,6 +494,9 @@ function refineHtml(html, path, locale, query = {}) {
   if (path === "/access") out = refineAccess(out, locale);
   if (path === "/trading-guide") out = refineGuide(out, locale);
   out = refineCrossPageCopy(out, locale);
+  if (path === "/trading-systems/options" && optionsViewerAuthorized === true) {
+    out = linkAuthorizedOptionsNavigation(out);
+  }
   const withAssets = injectAssets(out);
   return withAssets.includes(assets[0].url) ? withAssets : withAssets.replace("</head>", publicTags + "</head>");
 }
@@ -495,7 +512,7 @@ function install(app) {
     res.send = function sendWithOct6UserFriendliness(body) {
       const type = String(res.getHeader?.("Content-Type") || "");
       if (typeof body === "string" && (!type || type.includes("html")) && res.statusCode < 300) {
-        body = refineHtml(body, path, locale, req.query || {});
+        body = refineHtml(body, path, locale, req.query || {}, res.locals?.vixaleOptionsViewerAuthorized === true);
       }
       return send(body);
     };
