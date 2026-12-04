@@ -79,6 +79,31 @@ assert(fixedOptions.includes("Brokerage proof files remain governed by the exist
 assert(!fixedOptions.includes("Start with Vixale viewer access:"));
 assert(!fixedOptions.includes('class="vx-options-benefit-card" href='), "benefit cards must not masquerade as viewer-request actions");
 
+// Existing public Options page stays available; both navigation links target the
+// protected viewer only when the server has validated the session.
+for (const locale of ["en", "ru"]) {
+  const optionsPath = "/trading-systems/options";
+  const viewerPath = optionsPath + "/viewer";
+  const fixture = shell(sales.renderOptionsSalesMain({ available: false }, locale) +
+    '<a id="unrelated-options-link" href="' + optionsPath + '">Other link</a>');
+  for (const authorized of [false, true]) {
+    const html = ux.refineHtml(fixture, optionsPath, locale, {}, authorized);
+    const expectedPath = authorized ? viewerPath : optionsPath;
+    const header = ux.rangeByClass(html, "div", "vx-unified-public-nav");
+    const family = ux.rangeByClass(html, "nav", "vx-options-family-nav");
+    assert(header && family, "both Options navigation groups must exist");
+    for (const range of [header, family]) {
+      const inner = html.slice(range.openEnd, range.closeStart);
+      assert(inner.includes('href="' + expectedPath + '"'));
+      assert(!inner.includes('href="' + (authorized ? optionsPath : viewerPath) + '"'));
+    }
+    assert(html.includes('id="unrelated-options-link" href="' + optionsPath + '"'));
+    assert(html.includes('href="/access?system=options"'));
+  }
+  const otherPage = ux.refineHtml(fixture, "/trading-systems/day-trading", locale, {}, true);
+  const header = ux.rangeByClass(otherPage, "div", "vx-unified-public-nav");
+  assert(otherPage.slice(header.openEnd, header.closeStart).includes('href="' + optionsPath + '"'));
+}
 const pricing = ux.refineHtml(shell("old pricing"), "/pricing", "en", { system: "options" });
 assert(pricing.includes("<h2 id=\"vx-price-process-title\">How to join</h2>"));
 assert(pricing.includes("Choose your plan and send us the prepared Telegram message. We’ll reply with payment and access instructions."));

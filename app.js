@@ -21,6 +21,7 @@ app.set('trust proxy', 1);
 // Preloaded website modules rewrite the Day product URL before app routes run.
 // Use originalUrl so an existing session returns to its protected working view.
 app.use(restoreDayTradingDashboard);
+app.use(resolveOptionsNavigationAccess);
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -13691,6 +13692,22 @@ async function restoreDayTradingDashboard(req, res, next, authorize = getDashboa
   }
 }
 
+// Options overview navigation uses the same verified session as the protected viewer.
+async function resolveOptionsNavigationAccess(req, res, next, authorize = getDashboardAuthorization) {
+  const requestedPath = String(req.originalUrl || req.url || '').split('?')[0];
+  if (!['GET', 'HEAD'].includes(req.method) || requestedPath !== '/trading-systems/options') return next();
+  // Keep the commercial overview indexable while preventing shared session caching.
+  res.set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+  res.vary('Cookie');
+  try {
+    res.locals.vixaleOptionsViewerAuthorized = (await authorize(req)).authorized === true;
+  } catch (_) {
+    // Keep the public overview available if session validation fails.
+    res.locals.vixaleOptionsViewerAuthorized = false;
+  }
+  return next();
+}
+
 // Issue #331: authorize before loading or rendering Swing portfolio data.
 function safeSwingReturnPath(value) {
   return value === '/trading-systems/swing-trading' ? value : '';
@@ -14401,6 +14418,7 @@ module.exports.__test = {
   readDashboardSession,
   getDashboardAuthorization,
   restoreDayTradingDashboard,
+  resolveOptionsNavigationAccess,
   requireSwingAuthorization,
   safeSwingReturnPath,
   displayTradeId,
