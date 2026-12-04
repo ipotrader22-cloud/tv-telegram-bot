@@ -21,7 +21,15 @@ Object.assign(process.env, {
   GOOGLE_SERVICE_ACCOUNT_JSON: '{}', BRIDGE_FORWARD_ENABLED: 'false',
 });
 const codeExpiry = Date.now() + 24 * 60 * 60 * 1000;
+const { ACTIVE_FIELDS, INTERN_FIELDS, CLOSED_FIELDS } = require('../lib/swing-leaders');
 const rows = {
+  'Public Feed': [
+    ['snapshot_date','2026-10-22'], ['snapshot_time_et','10:00 ET'], ['market_posture','Neutral'],
+    ['active_count','0'], ['intern_count','0'], ['cash_pct','100%'], ['quote_source','GOOGLEFINANCE'],
+    ['quote_delay_notice','Delayed'], ['research_disclaimer','Model portfolio'],
+    ['ACTIVE PORTFOLIO'], ACTIVE_FIELDS, ['INTERNS'], INTERN_FIELDS, ['CLOSED TRADES'], CLOSED_FIELDS,
+  ],
+  'Equity History': [['snapshot_date','snapshot_time_et','realized_model_pnl','unrealized_model_pnl','total_model_pnl','model_equity','active_count'], ['2026-08-27','INCEPTION','-','-','-','100000','0']],
   'Dashboard Access Codes': [
     ['ID','Code','Name','Email','Created At','Expires At','Status','Last Login At','Source Request ID','Telegram'],
     ['viewer-337','VX-TEST-0337','Fixture','',new Date().toISOString(),new Date(codeExpiry).toISOString(),'ACTIVE','','',''],
@@ -65,6 +73,9 @@ const command = require('../package.json').scripts.start;
 for (const [, preload] of command.matchAll(/-r\s+(\S+)/g)) require(path.resolve(root, preload));
 const api = require('../app').__test;
 
+const SWING = '/trading-systems/swing-trading';
+const OPTIONS = '/trading-systems/options';
+const VIEWER = OPTIONS + '/viewer';
 const DAY = '/trading-systems/day-trading';
 const realNow = Date.now;
 let now = realNow();
@@ -135,6 +146,13 @@ async function runBrowserQa() {
           await page.locator('form[action="/dashboard-login"] button').click();
           await page.waitForURL(origin+'/dashboard');
           assert(await page.locator('body').innerText().then(text=>text.includes('QA337')));
+          await page.goto(origin+SWING);
+          await page.locator('a[href="/trading-systems/options"]:visible').first().click();
+          await page.waitForURL(origin+VIEWER);
+          assert(await page.locator('#options-straddle-monitor').count());
+          await page.reload();
+          await page.waitForURL(origin+VIEWER);
+          await page.goto(origin+'/dashboard');
           // Use actual links, then browser back/forward and hard reload.
           await page.locator('a[href="/"]').first().click();
           await page.waitForURL(origin+'/');
@@ -167,6 +185,35 @@ async function runBrowserQa() {
         } finally { await context.close(); }
       }
     }
+    // Exercise a browser process restart with an actual persisted profile.
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(),'vixale-session-profile-'));
+    let persistent;
+    const origin = `https://localhost:${port}`;
+    async function reopen() {
+      persistent = await chromium.launchPersistentContext(profile, {ignoreHTTPSErrors:true});
+      await persistent.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+      return persistent.newPage();
+    }
+    try {
+      let page = await reopen();
+      await page.goto(origin+'/login');
+      await page.locator('input[name="password"]').fill('issue337-fixture-owner');
+      await page.locator('form[action="/dashboard-login"] button').click();
+      await page.waitForURL(origin+'/dashboard');
+      await persistent.close();
+      page = await reopen();
+      await page.goto(origin+OPTIONS);
+      await page.waitForURL(origin+VIEWER);
+      await page.goto(origin+'/logout');
+      await persistent.close();
+      page = await reopen();
+      await page.goto(origin+VIEWER);
+      await page.waitForURL(url=>url.pathname==='/login');
+      console.log('BROWSER PASS same profile: sign in, close browser, reopen Options, log out, reopen denied');
+    } finally {
+      if (persistent) await persistent.close();
+      fs.rmSync(profile,{recursive:true,force:true});
+    }
   } finally { await browser.close(); }
 }
 (async () => {
@@ -182,6 +229,13 @@ async function runBrowserQa() {
   await new Promise(resolve => server.once('listening',resolve));
   port = server.address().port;
   for (const host of ['www.vixale.com','ru.vixale.com']) {
+    const sales = await request(OPTIONS,host);
+    assert.equal(sales.status,200);
+    privateResponse(sales);
+    assert(!sales.body.includes('id="options-straddle-monitor"'));
+    const gated = await request(VIEWER,host);
+    assert.equal(gated.headers.location, '/login?next=' + encodeURIComponent(VIEWER));
+    assert.match((await request(gated.headers.location,host)).body,/name="next" value="\/trading-systems\/options\/viewer"/);
     const anon = await request(DAY,host);
     assert.equal(anon.status,200); privateResponse(anon); assert(!anon.body.includes('QA337'));
     assert.match(anon.body,/vx-day-live-access|vx-conversion-system-hero/);
@@ -199,6 +253,33 @@ async function runBrowserQa() {
       for (const attribute of [/HttpOnly/i,/Secure/i,/SameSite=Lax/i,/Path=\//i,/Max-Age=/i]) assert.match(cookie,attribute);
       assert(!/Domain=/i.test(cookie),'host-only cookie policy stays unchanged');
       await dashboard(host,j);
+      const swing = await request(SWING,host,j);
+      assert.equal(swing.status,200);
+      const options = await request(OPTIONS,host,j);
+      privateResponse(options);
+      assert.equal(options.headers.location,VIEWER);
+      const viewer = await request(VIEWER,host,j);
+      assert.equal(viewer.status,200);
+      assert.match(viewer.body,/id="options-straddle-monitor"/);
+      assert.equal((await request('/admin/login',host,j)).status,role === 'owner' ? 302 : 200);
+      if (role === 'owner') {
+        assert(!j.get('vixale_admin_key').value.includes(password));
+        const original = now;
+        const firstExpiry = j.get('vixale_dashboard_session').exp;
+        now += 390 * 86400000;
+        assert.equal((await request(OPTIONS,host,j)).headers.location,VIEWER);
+        assert(j.get('vixale_dashboard_session').exp > firstExpiry);
+        now += 30 * 86400000;
+        await dashboard(host,j);
+        assert.equal((await request('/admin/login',host,j)).status,302);
+        now = original;
+      } else {
+        assert(j.get('vixale_dashboard_session').exp <= codeExpiry);
+        const original = now;
+        now += 13 * 3600000;
+        assert.equal((await request(OPTIONS,host,j)).headers.location,VIEWER);
+        now = original;
+      }
       // Real requests through the production preload chain reproduce link-return,
       // fresh GET, reload and back/forward destinations with the same cookie jar.
       for (const publicPage of ['/','/results','/pricing']) {
@@ -235,6 +316,8 @@ async function runBrowserQa() {
     }
   }
   if (browserQa) await runBrowserQa();
+  // Move beyond all simulated viewer lookups before testing cache invalidation.
+  now += 14 * 3600000;
   // A signed viewer session never substitutes for an active, unexpired code.
   for (const status of ['DISABLED','ACTIVE']) {
     rows['Dashboard Access Codes'][1][6] = status;
@@ -246,7 +329,7 @@ async function runBrowserQa() {
   }
   let nextCalls = 0;
   const failure = { set(){},vary(){},status(n){this.code=n;return this;},send(text){this.body=text;} };
-  await api.restoreDayTradingDashboard({originalUrl:DAY,url:'/trading-systems',method:'GET'},failure,()=>{nextCalls++;},async()=>{throw Error('fixture outage');});
+  await api.restoreTradingDashboard({originalUrl:DAY,url:'/trading-systems',method:'GET'},failure,()=>{nextCalls++;},async()=>{throw Error('fixture outage');});
   assert.equal(failure.code,503);assert.equal(nextCalls,0);
   const before = sheetsReads;
   assert.equal((await request(DAY,'www.vixale.com',jar(),{method:'POST'})).status,404);
