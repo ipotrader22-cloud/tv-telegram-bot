@@ -2,6 +2,10 @@
 // Isolated read-only proof of concept. No production dependencies or persistent credentials.
 const http=require('node:http');
 const crypto=require('node:crypto');
+const {createMcpClient,DataError,safeCode}=require('./ibkr-mcp-client.cjs');
+const {createTokenManager}=require('./ibkr-token-manager.cjs');
+const {createCollector}=require('./ibkr-market-data.cjs');
+const {createShadowComparison}=require('./ibkr-shadow-comparison.cjs');
 const endpoint='https://api.ibkr.com/v1/api/mcp-public';
 const issuer='https://api.ibkr.com';
 const redirect='https://vixale-ibkr-auth-probe.onrender.com/callback';
@@ -13,7 +17,11 @@ const challenge=x=>hash(x).toString('base64url');
 const owner=process.env.IBKR_PROBE_OWNER_SECRET||'';
 const enabled=()=>owner.length>=32;
 let pending=null, session=null, busy=false;
-const fail=(code,status=400)=>Object.assign(new Error(code),{code,status});
+const fail=(code,status=400)=>new DataError(code,status);
+const tokens=createTokenManager({renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
+const marketClient=createMcpClient({getToken:()=>tokens.getToken()});
+const collector=createCollector({client:marketClient,compareSources:createShadowComparison()});
+let authWindow=0,authAttempts=0;
 async function request(url,options={}){
  if(new URL(url).origin!==issuer)throw fail('UNEXPECTED_ORIGIN',502);
  return fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -21,7 +29,8 @@ async function request(url,options={}){
 async function jsonRequest(url,options={}){
  const r=await request(url,options);
  if(!r.ok){await r.body?.cancel();throw fail('IBKR_HTTP_'+r.status,502);}
- return r.json();
+ const text=await r.text();if(text.length>262144)throw fail('IBKR_RESPONSE_TOO_LARGE',502);
+ try{return JSON.parse(text);}catch{throw fail('IBKR_JSON_INVALID',502);}
 }
 async function discover(){
  const r=await request(endpoint,{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'vixale-data-probe',version:'0.2.0'}}})});
@@ -41,6 +50,7 @@ async function register(){
 function validateToken(t){
  if(typeof t.access_token!=='string'||!t.access_token||String(t.token_type).toLowerCase()!=='bearer')throw fail('INVALID_TOKEN_RESPONSE',502);
  if(t.scope!==undefined&&t.scope!==scope)throw fail('UNEXPECTED_TOKEN_SCOPE',502);
+ if(!Number.isFinite(t.expires_in)||t.expires_in<=60||t.expires_in>86400)throw fail('INVALID_TOKEN_EXPIRY',502);
  return {access:t.access_token,refresh:typeof t.refresh_token==='string'?t.refresh_token:null,expiresIn:Number.isFinite(t.expires_in)?t.expires_in:null};
 }
 async function token(params){
@@ -48,7 +58,9 @@ async function token(params){
 }
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1);
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age);
-const authorized=req=>session&&session.expires>Date.now()&&equal(cookie(req,'vixale_session'),session.id);
+const authorized=req=>session&&session.expires>Date.now()&&equal(cookie(req,'__Host-vixale_session'),session.id);
+const escapeHtml=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const control=(csrf,action,label)=>'<form method="post" action="'+action+'"><input type="hidden" name="csrf" value="'+csrf+'"><button>'+label+'</button></form>';
 function output(res,status,obj){res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(obj));}
 function html(res,body){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end('<!doctype html><meta charset="utf-8"><title>VIXALE IBKR probe</title><h1>VIXALE IBKR read-only probe</h1>'+body);}
 async function form(req){
@@ -62,19 +74,22 @@ async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy',pathPolicy(req));res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'none'; form-action 'self' https://api.ibkr.com; frame-ancestors 'none'; base-uri 'none'");
  const url=new URL(req.url,'http://localhost'),path=url.pathname;
  try{
-  if(req.method==='GET'&&path==='/health')return output(res,200,{ok:true,mode:'read-only-oauth-probe',ownerConfigured:enabled(),orders:false,persistentTokens:false});
+  if(req.method==='GET'&&path==='/health')return output(res,200,{ok:true,mode:'read-only-market-data-staging',version:'1.0.0',commit:/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT||'')?process.env.RENDER_GIT_COMMIT:null,ownerConfigured:enabled(),orders:false,persistentTokens:false,financialWriter:false,productionProvider:false});
   if(req.method==='GET'&&path==='/discover')return output(res,200,await discover());
   if(req.method==='GET'&&path==='/metadata')return output(res,200,await metadata());
   if(!enabled())return output(res,503,{error:'OWNER_SECRET_NOT_CONFIGURED'});
   if(req.method==='GET'&&(path==='/'||path==='/authorize')){
    const csrf=random();setCookie(res,'__Host-vixale_csrf',csrf,600);
-   if(authorized(req))return html(res,'<p>Authorization succeeded. Read-only token is held in memory.</p><form method="post" action="/refresh"><input type="hidden" name="csrf" value="'+csrf+'"><button>Test token refresh</button></form><p><a href="/status">View test status</a></p>');
+   if(authorized(req))return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+control(csrf,'/collect/universe','Measure all 518 securities')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
    return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Connect IBKR read-only</button></form>');
   }
   if(req.method==='POST'&&path==='/authorize'){
    console.info('IBKR authorization form received');
    const f=await form(req);verifyForm(req,f);
+   if(Date.now()-authWindow>600000){authWindow=Date.now();authAttempts=0;}
+   if(++authAttempts>10)throw fail('AUTHORIZATION_RATE_LIMIT',429);
    if(!equal(f.get('secret'),owner))throw fail('FORBIDDEN',403);
+   if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
    if(busy)throw fail('BUSY',409);busy=true;
    try{
     const client=await register(),state=random(),verifier=random(),browser=random();
@@ -92,18 +107,30 @@ async function handler(req,res){
    if(url.searchParams.get('iss')&&url.searchParams.get('iss')!==issuer)throw fail('INVALID_ISSUER',403);
    const code=url.searchParams.get('code');if(!code||url.searchParams.has('error'))throw fail('AUTHORIZATION_NOT_GRANTED',403);
    const t=await token({grant_type:'authorization_code',client_id:p.client,code,redirect_uri:redirect,code_verifier:p.verifier,resource:endpoint});
-   session={id:random(),client:p.client,...t,expires:Date.now()+3600000,refreshTest:null};
-   setCookie(res,'vixale_session',session.id,3600);res.writeHead(303,{Location:'/'});return res.end();
+   tokens.install({...t,client:p.client});marketClient.reset();collector.clear();
+   session={id:random(),expires:Date.now()+7200000};
+   setCookie(res,'__Host-vixale_session',session.id,7200);res.writeHead(303,{Location:'/'});return res.end();
   }
   if(!authorized(req))throw fail('FORBIDDEN',403);
-  if(req.method==='GET'&&path==='/status')return output(res,200,{authorized:true,requestedScope:scope,refreshTokenReceived:!!session.refresh,accessTokenExpiresInSeconds:session.expiresIn,refreshTest:session.refreshTest,persistentTokens:false,orders:false});
+  if(req.method==='GET'&&path==='/status')return output(res,200,{authorized:true,requestedScope:scope,authentication:tokens.status(),marketData:collector.status(),persistentTokens:false,orders:false});
+  if(req.method==='GET'&&path==='/results')return html(res,'<p><a href="/">Controls</a> · <a href="/results">Refresh results</a> · <a href="/status">JSON report</a></p><p>MEASURED means collection finished, not acceptance. Missing fields, stale quotes and unverified volume units remain explicit gates.</p><pre>'+escapeHtml(JSON.stringify({authentication:tokens.status(),marketData:collector.status()},null,2))+'</pre>');
+  if(req.method==='POST'&&['/collect/smoke','/collect/universe'].includes(path)){
+   const f=await form(req);verifyForm(req,f);await tokens.getToken();
+   if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
+   collector.start(path.endsWith('universe')?'universe':'smoke').then(()=>console.info('IBKR market-data collection',collector.status().status)).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
+   res.writeHead(303,{Location:'/results'});return res.end();
+  }
+  if(req.method==='POST'&&path==='/disconnect'){
+   const f=await form(req);verifyForm(req,f);collector.clear();marketClient.reset();tokens.clear();session=null;
+   setCookie(res,'__Host-vixale_session','',0);res.writeHead(303,{Location:'/'});return res.end();
+  }
   if(req.method==='POST'&&path==='/refresh'){
-   const f=await form(req);verifyForm(req,f);if(!session.refresh)throw fail('NO_REFRESH_TOKEN',409);if(busy)throw fail('BUSY',409);busy=true;
-   try{const t=await token({grant_type:'refresh_token',client_id:session.client,refresh_token:session.refresh,resource:endpoint,scope});Object.assign(session,{access:t.access,refresh:t.refresh||session.refresh,expiresIn:t.expiresIn,refreshTest:'PASS'});return output(res,200,{refreshTest:'PASS',orders:false});}
+   const f=await form(req);verifyForm(req,f);if(busy)throw fail('BUSY',409);busy=true;
+   try{await tokens.refresh();return output(res,200,{refreshTest:'PASS',authentication:tokens.status(),orders:false});}
    finally{busy=false;}
   }
   return output(res,404,{error:'NOT_FOUND'});
- }catch(e){console.warn('IBKR probe request failed',e.status||502,typeof e.code==='string'&&/^[A-Z0-9_]+$/.test(e.code)?e.code:'PROBE_REQUEST_FAILED');return output(res,e.status||502,{error:e.code||'PROBE_REQUEST_FAILED'});}
+ }catch(e){const code=safeCode(e),status=e instanceof DataError?e.status:502;console.warn('IBKR probe request failed',status,code);return output(res,status,{error:code});}
 }
-if(require.main===module)http.createServer(handler).listen(process.env.PORT||10000,'0.0.0.0');
+if(require.main===module){const server=http.createServer(handler);server.requestTimeout=30000;server.listen(process.env.PORT||10000,'0.0.0.0',()=>console.info('IBKR_MARKET_DATA_STAGING_STARTED orders=false persistentTokens=false financialWriter=false'));process.once('SIGTERM',()=>{collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();});}
 module.exports={handler,challenge,validateToken};
