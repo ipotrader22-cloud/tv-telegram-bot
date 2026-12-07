@@ -1,3 +1,31 @@
+## December 7, 2026 — Verified IBKR sample; full acceptance incomplete
+
+Handbook update required: YES. PR #454 deployed runtime
+`0d4cfc429d78fdcd2afcc6726f9bb891a9685c39` to the isolated probe; exact SHA,
+Live deployment, startup and anonymous 403/no-store checks passed. Independent
+Render retrieval now succeeds: AAPL 265598 has 210 completed daily sessions and
+390 minute bars through December 4; ES CME 515416632 and eight daily-option
+contracts returned quotes, Greeks and IV. All observed subscription labels were
+REALTIME, but seven option LAST timestamps were stale and separate bid/ask/Greek
+timestamps were unavailable. Numeric schema compatibility is now live-verified.
+
+Google matched all 210 AAPL closes; maximum relative volume difference was
+71.1254%. Yahoo was unavailable from Render. Volume semantics remain unverified,
+so `engineReady: false` is intentional. Do not alter scoring or volume to pass.
+The 518-member run's last captured counters were 67 attempted, 64 identities,
+49 daily passes, 64 minute passes, 64 complete quotes and 15 fresh LAST quotes.
+These are partial observations, not final coverage. At 17:04 ET a service wakeup
+and new startup were observed; authorization/report were lost and logs had no
+completion receipt for the run. Automatic renewal and full coverage remain
+unverified. Restart recovery still requires interactive owner authorization.
+
+See [the staging acceptance evidence](releases/IBKR_MARKET_DATA_STAGING_ACCEPTANCE.md)
+for test/deployment identities, data hashes, limitations and rollback. Capture
+the next full report while the session is alive; outgoing collection requests
+must not be assumed to prevent free-service idling. No production deployment,
+provider activation, financial writes, orders, paid tier or token persistence.
+This documentation follow-up requires no service redeploy.
+
 ## December 6, 2026 — Independent IBKR market-data staging service
 
 Handbook update required: YES. The existing isolated authorization probe now
