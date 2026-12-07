@@ -1,0 +1,123 @@
+# IBKR Market Data Service 1.0 staging acceptance evidence
+
+Evidence date: December 7, 2026. This is an isolated staging report, not
+production provider approval. Runtime source is
+`0d4cfc429d78fdcd2afcc6726f9bb891a9685c39` from PR #454, following PRs #452
+and #453. Render service `srv-dc2fh66k1f9s73fr7n4g`, deployment
+`dep-dcbav73rjlhs73ckm7d0`, reached Live at 08:08:02 ET. URL:
+https://vixale-ibkr-auth-probe.onrender.com/ .
+
+## Independent Render sample
+
+The sample started `2026-12-07T13:10:50.538Z` and completed in 16,416 ms.
+All six approved methods succeeded. Transport: 15 HTTP requests, zero retries,
+zero HTTP 429s and zero MCP session resets. Live schema profiles confirmed
+int32/int64/double formats and no unsupported validation features; numeric
+format support resolved the local validation blocker.
+
+| Gate | Observed result |
+| --- | --- |
+| AAPL identity | Exact US/NASDAQ STK, contract 265598 |
+| AAPL daily history | 210 completed sessions through December 4; zero missing |
+| AAPL minute history | 390 bars for December 4; zero missing; 09:30 present |
+| AAPL snapshot | REALTIME; valid bid/ask/last; LAST age 11,680 ms |
+| ES futures | Independently resolved CME contract 515416632, expiry 20261218 |
+| ES snapshot | REALTIME; valid bid/ask/last; LAST age 852 ms |
+| ES daily options | December 7 E1A and December 8 E2B; six chain rows per expiry |
+| Option sample | Eight contracts; all have valid spreads, finite Greeks and valid IV |
+| Option LAST freshness | One of eight within 60 seconds; seven stale |
+
+Bid/ask and Greeks have no independently supplied timestamps in the observed
+response, so their freshness is not certified from the LAST timestamp. REALTIME
+is the provider's subscription classification, not a guarantee of a recent trade.
+Daily options are a bounded ATM sample, not exhaustive chain coverage.
+
+AAPL daily raw hash:
+`167ae7322fb60dce8edefdc954cde688f194d288c6cb6913d85b94275cc95433`.
+Minute raw hash:
+`fb38ad390c0224ee35f4d113a16bf7d7cfb61f5cf3d7dd84ecc0ef9d105b13db`.
+ES ladder hash:
+`7c9b5f91e6cb64fc6fbe1f6cf1085bd0cb1f046464d7ef8c9a6cc3067ccb375a`.
+
+## Shadow comparison and Engine compatibility gate
+
+Google matched all 210 AAPL dates with zero closing-price difference. Maximum
+relative volume difference was 0.7112537092125024 (71.1254%). Yahoo chart retrieval
+was UNAVAILABLE from Render. No source switch, fallback activation, adjustment,
+volume multiplier or strategy/rubric change was made.
+
+IBKR documents that historical/chart volume can differ due to included/excluded
+trade types. That is a possible explanation, not proof of the MCP feed's exact
+volume definition. The existing Engine requires actual exchange-volume evidence;
+this release retains `volumeUnits: PROVIDER_REPORTED_UNVERIFIED` and
+`engineReady: false`. Closing-price parity does not settle volume compatibility.
+See [IBKR volume FAQ](https://www.interactivebrokers.co.uk/support/faq/content/chart-volume-differ-volume-other-102546341)
+and [IBKR historical-data limitations](https://www.interactivebrokers.com/docs/tws-api/doc/md/market-data-limitations).
+
+Before treating this source as Engine-compatible, obtain an authoritative MCP
+volume definition: shares versus lots, regular-session coverage, included trade
+conditions/auctions and adjustment conventions. Confirm whether an approved
+read-only MCP method can supply the Engine's required volume semantics. Do not
+silently accept a filtered substitute, change factor scoring, multiply volume
+or repair inconsistent OHLC fields. Any change to required research semantics
+is outside this staging integration's authorization.
+
+## Universe and reliability
+
+The full pinned 518-security measurement started `2026-12-07T13:11:20.875Z`.
+The last captured intermediate report had 67 attempted, 64 verified identities,
+49 passing daily histories, 64 passing minute histories, 64 complete quotes and
+15 fresh LAST quotes. These are provisional counters, not final coverage
+percentages. Daily failures included `IBKR_HISTORY_OHLCV`; unresolved identities
+included AES, BF.B and BRK.B. Do not impute bars or shrink the pinned universe.
+Membership hash:
+`8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297`.
+
+At the next inspection, December 7 at 17:04 ET, the browser displayed Render's
+service-wakeup screen. A new startup receipt at `2026-12-07T22:04:43.738009238Z`
+and protected results returning 403 establish that the prior memory session was
+lost. The latest deployment and health SHA still matched the runtime above.
+Render application logs queried from the run's start through that inspection
+contained no `IBKR_MARKET_DATA_RECEIPT`. The exact interruption time/cause is not
+established; the free-plan idle lifecycle is consistent with the observed wakeup.
+There is no evidence that the full run completed, and final duration, coverage,
+rate-limit counters and automatic renewal cannot be reconstructed.
+
+This is an incomplete acceptance run. A fresh owner authorization and supervised
+full measurement are required. Keep this Render authorization exclusive and
+capture the private report and sanitized completion receipt during the active
+session. Do not assume an asynchronous collection prevents free-service idle
+shutdown. Do not add credential persistence, paid capacity or an unattended
+keepalive as an incidental workaround. Manual renewal was verified on December 6;
+automatic renewal is implemented and fixture-tested but remains live-unverified.
+
+## Checks and boundaries
+
+PR head `bf59e877b48364288f820b43c438420acce6b945` passed
+[CI run 47826834777](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/47826834777):
+577 tests plus five constrained-memory tests, zero failures/skips. Real disposable
+PostgreSQL tests executed. Local focused tests: 36 passed. Swing/calendar
+regression, syntax and diff checks passed. External health returned the exact
+deployed commit, and anonymous status/results returned 403 with no-store.
+These health/access controls were checked again after the December 7 17:04 ET
+wakeup. The documentation follow-up changes no runtime files and needs no deploy.
+
+No broker orders, financial writes, strategy changes, production provider or
+production environment changes were made. Website, observer and writer latest
+deployment identities remained equal to the task baseline. Source is merged
+only into `engine-v2-ibkr-market-data`; `main` is unchanged by this task.
+
+## Recovery and rollback
+
+Tokens remain memory-only. Restart, deployment and idle shutdown require fresh
+interactive IBKR authorization. IBKR permits one AI platform connection per
+account; reconnecting another platform can revoke the Render connection.
+Completion logs contain sanitized aggregate receipts; full reports remain
+private and must be captured while the process and owner session are alive.
+
+Revert the relevant staging PR through a narrow PR into the IBKR branch and
+manually deploy only the probe. Previous runtime is
+`15b1fa55ff39d06ba66fe803b5afd5872f95a9ad`; original authorization-only baseline
+is `57ca530313a6aa597cd7d5ee1ac75a101f213c2d`. Verify Live SHA, startup, health
+and access controls after rollback, then authorize again. No financial data or
+production source rollback is necessary or authorized. Auto-deploy stays off.

@@ -217,6 +217,26 @@ an aggregate operational receipt through ordinary Render log retention without
 persisting tokens or provisioning storage. Full private reports still need to
 be captured while the process and owner session are alive.
 
+## December 7 independent-data evidence and remaining gates
+
+PR #454's deployed numeric-schema support is verified against live profiles:
+all six allowlisted methods succeeded in the Render-only sample. AAPL supplied
+210 completed daily sessions and 390 minute bars, ES futures quotes succeeded,
+and eight daily options supplied valid spreads, finite Greeks and valid IV.
+See [the dated acceptance report](releases/IBKR_MARKET_DATA_STAGING_ACCEPTANCE.md)
+for exact commit, deployment, test counts, hashes and timestamps.
+
+This does not establish full acceptance. Google close parity accompanies a
+71.1254% maximum relative volume difference; MCP volume semantics still need
+authoritative evidence. Yahoo was unavailable. Seven of eight option LAST
+timestamps were stale, and separate bid/ask/Greeks freshness was not supplied.
+The full-universe run has only partial captured counters and no completion
+receipt before a later service wakeup. Automatic timer renewal remains
+live-unverified. A completion-only receipt cannot recover a killed in-flight
+run. Memory-only credentials and full reports remain intentionally ephemeral;
+do not infer successful continuation from deployment Live status or add storage,
+paid capacity or keepalive infrastructure without the appropriate authorization.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into
