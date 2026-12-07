@@ -15,6 +15,19 @@ interactive reauthorization. A Live deployment is not market-data acceptance.
 MEASURED reports retain missing data, stale/frozen status and unverified volume
 units. Exact-head CI and authenticated Render-origin evidence are separate gates.
 
+December 6 staging acceptance found successful MCP initialization/discovery and
+manual refresh, but contract-search tool errors and an HTTP 401 before announced
+token expiry. The 518-member run stopped after 100 attempts with zero verified
+identities (418 unattempted); it is not market-data acceptance. The follow-up
+records fixed-label per-method diagnostics, invalidates memory credentials on
+HTTP 401, and explicitly finalizes interrupted coverage as BLOCKED. AAPL's
+owner-pinned 265598 history/minute/quote probes run independently of search
+availability. See the ADR's dated evidence; no production provider activation.
+IBKR documents one AI platform connection per account: authorizing another
+disconnects the first. The diagnostic ChatGPT reconnection likely caused the
+later Render 401, but cannot explain its earlier tool errors. Keep subsequent
+Render acceptance exclusive; do not reconnect the ChatGPT IBKR connector.
+
 ## November 24, 2026 — Branch-specific repository instruction rollout
 
 Handbook update required: YES. Synchronize the common operating instructions

@@ -130,7 +130,53 @@ Render data evidence must be recorded in the release report. No market coverage
 percentage, successful independent data retrieval or Engine-ready claim is implied
 by this ADR. Production services and financial records must remain unchanged.
 
-## Rollback
+## December 6 staging evidence and diagnostic follow-up
+
+PR #452 merged only into the IBKR branch. Commit
+`5f1344c3f01daf98f41628a3f5fe8496231ae965`, Render deploy
+`dep-dcb1597lk1mc73bu12lg`, reached Live at 20:58 ET. External health returned
+the exact SHA; anonymous status/results returned 403 with no-store. Exact-head
+CI run 47702360591 passed 569 tests with zero skips, plus five constrained-memory
+tests. Website/observer/writer deployment identities remained unchanged.
+
+After interactive authorization, the independent Render MCP handshake and
+discovery succeeded for all six allowlisted methods. The AAPL/ES sample at
+21:02:34 ET took 4,585 ms and returned tool errors on both contract searches.
+Its five transport requests had zero retries or HTTP 429s. Live manual refresh
+succeeded at 21:02:53 ET and reported expiry 21:12:53 ET.
+
+The universe run at 21:03:03 ET stopped at 21:05:06 ET after 122,902 ms:
+100/518 identities attempted, 99 tool errors, then HTTP 401 on CLX; zero verified
+identities/history/minutes/quotes, 418 unattempted. Transport lifetime counters
+(including the prior sample) were 109 requests, two retries and zero HTTP 429s.
+There is no evidence establishing the rate-limit ceiling, historical volume
+semantics, quote freshness, or Render-origin futures/options data. AAPL search
+through the separate ChatGPT connector succeeded during the investigation; that
+does not establish independent Render access. That comparison reauthenticated
+the ChatGPT connector. IBKR's official connection FAQ states that authorizing a
+new AI platform disconnects the prior platform for the same account. This is a
+likely explanation for the later HTTP 401, not proof of token-expiry malfunction,
+and does not explain the preceding tool errors. Do not use/reconnect the ChatGPT
+IBKR connector during subsequent Render acceptance, and do not broaden scope.
+Reference: [IBKR connection FAQ](https://www.interactivebrokers.co.uk/support/faq/content/connecting-ibkr-account-ai-platform-1437187133).
+
+The follow-up adds per-method attempt/success/failure counts with fixed local
+error indicators and a small HTTP-status allowlist. Raw error messages, arbitrary
+provider object keys and credentials never enter reports. These indicators are
+diagnostic clues, not authoritative provider error classifications. HTTP 401
+clears the token manager and cancels collection, even before announced expiry.
+The UI offers reauthorization; an interrupted universe becomes BLOCKED with
+explicit missing/unattempted counts and per-run transport deltas. Automatic
+timer renewal remains unverified in a sustained independent session.
+
+AAPL's explicitly owner-pinned contract 265598 is tested separately for daily,
+minute and quote data if search is unavailable; a contradictory resolved identity
+blocks those probes. These isolated gates prevent one failure from concealing
+the other method results. Shadow comparison still requires validated daily data.
+Further staging deployment and authorization are needed to diagnose and retest;
+these changes do not establish successful market-data acceptance.
+
+## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into
 the IBKR branch and manually redeploy that branch. Alternatively deploy the retained

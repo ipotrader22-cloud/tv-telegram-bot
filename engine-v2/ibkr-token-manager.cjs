@@ -23,6 +23,6 @@ function createTokenManager({renew,now=Date.now,onChange=()=>{}}={}){
   finally{pending=null;}})();return pending;
  }
  async function getToken(){if(!state)fail('IBKR_AUTH_REQUIRED',401);if(state.expiresAt-now()<=60000)await refresh();if(!state||state.expiresAt<=now())fail('IBKR_AUTH_REQUIRED',401);return state.access;}
- return {install,refresh,getToken,clear,status:()=>({state:last,refreshTokenReceived:!!state?.refresh,expiresAt:state?new Date(state.expiresAt).toISOString():null,renewals,persistentTokens:false,restartRecovery:'INTERACTIVE_REAUTHORIZATION_REQUIRED'})};
+ return {install,refresh,getToken,clear,reject:()=>{clear();last='SERVER_REJECTED_REAUTHORIZE';},status:()=>({state:last,refreshTokenReceived:!!state?.refresh,expiresAt:state?new Date(state.expiresAt).toISOString():null,renewals,persistentTokens:false,restartRecovery:'INTERACTIVE_REAUTHORIZATION_REQUIRED'})};
 }
 module.exports={createTokenManager};

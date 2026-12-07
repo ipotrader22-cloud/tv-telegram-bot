@@ -19,7 +19,7 @@ const enabled=()=>owner.length>=32;
 let pending=null, session=null, busy=false;
 const fail=(code,status=400)=>new DataError(code,status);
 const tokens=createTokenManager({renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
-const marketClient=createMcpClient({getToken:()=>tokens.getToken()});
+const marketClient=createMcpClient({getToken:()=>tokens.getToken(),onUnauthorized:()=>{tokens.reject();collector.clear();}});
 const collector=createCollector({client:marketClient,compareSources:createShadowComparison()});
 let authWindow=0,authAttempts=0;
 async function request(url,options={}){
@@ -80,7 +80,7 @@ async function handler(req,res){
   if(!enabled())return output(res,503,{error:'OWNER_SECRET_NOT_CONFIGURED'});
   if(req.method==='GET'&&(path==='/'||path==='/authorize')){
    const csrf=random();setCookie(res,'__Host-vixale_csrf',csrf,600);
-   if(authorized(req))return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+control(csrf,'/collect/universe','Measure all 518 securities')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
+   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+control(csrf,'/collect/universe','Measure all 518 securities')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
    return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Connect IBKR read-only</button></form>');
   }
   if(req.method==='POST'&&path==='/authorize'){

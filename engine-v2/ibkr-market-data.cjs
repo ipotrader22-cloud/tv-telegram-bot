@@ -83,13 +83,19 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
  async function stage(name,fn){try{const value=await fn();report[name]={status:'OBSERVED',...value};}catch(e){report[name]={status:'BLOCKED',reason:safeCode(e)};if(['IBKR_AUTH_REQUIRED','IBKR_REAUTHORIZATION_REQUIRED'].includes(safeCode(e)))throw e;}}
  async function smoke(){
   report.tools=await client.discover();
-  await stage('aapl',async()=>{
-   const id=stockIdentity(await client.call('search_contracts',{query:'AAPL'}),'AAPL','NASDAQ');if(id!==265598)fail('IBKR_CONTRACT_UNVERIFIED');
-   const d=await daily('AAPL',id),m=await minute('AAPL',id);
-   const q=quote(await client.call('get_price_snapshot',{contract_id:id,exchange:'SMART',market_data_names:['bid_ask','last','top_status','volume']}),{at:now()});
-   let comparisons={status:'NOT_CONFIGURED'};if(compareSources)comparisons=await compareSources({ticker:'AAPL',rows:d.rows,through:d.through});
-   return {daily:summarize(d),intraday:summarize(m),quote:q,comparisons};
+  // The owner explicitly pinned AAPL 265598. Search failure must not hide the
+  // independent history/snapshot gates. A contradictory identity still blocks.
+  let identityConflict=false;
+  await stage('aaplIdentity',async()=>{
+   const id=stockIdentity(await client.call('search_contracts',{query:'AAPL'}),'AAPL','NASDAQ');
+   if(id!==265598){identityConflict=true;fail('IBKR_CONTRACT_UNVERIFIED');}return {contractId:id};
   });
+  if(!identityConflict){
+   await stage('aaplDaily',async()=>{const d=await daily('AAPL',265598);return {identitySource:'OWNER_PINNED_265598',...summarize(d)};});
+   await stage('aaplIntraday',async()=>({identitySource:'OWNER_PINNED_265598',...summarize(await minute('AAPL',265598))}));
+   await stage('aaplQuote',async()=>({identitySource:'OWNER_PINNED_265598',...quote(await client.call('get_price_snapshot',{contract_id:265598,exchange:'SMART',market_data_names:['bid_ask','last','top_status','volume']}),{at:now()})}));
+   if(report.aaplDaily.status==='PASS'&&compareSources)await stage('aaplComparisons',async()=>{const d=await daily('AAPL',265598);return compareSources({ticker:'AAPL',rows:d.rows,through:d.through});});
+  }
   await stage('es',async()=>{
    const found=await client.call('search_contracts',{query:'ES'});
    const roots=found.results?.filter(r=>r.symbol==='ES'&&r.exchange==='CME'&&r.sections?.some(s=>s.security_type==='FUT')&&r.sections?.some(s=>s.security_type==='FOP'))||[];
@@ -136,8 +142,14 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
  }
  function start(mode){
   if(!['smoke','universe'].includes(mode))fail('IBKR_COLLECTION_MODE',400);if(running)fail('IBKR_COLLECTION_BUSY',409);
+  const initialMetrics=client.metrics();
   running=true;cancelled=false;report={mode,status:'RUNNING',startedAt:now(),membership:universe.membership,productionProviderChanged:false,financialWriter:false,orders:false};
-  const task=(async()=>{try{await smoke();if(mode==='universe')await coverage();report.status='MEASURED';}catch(e){report.status='BLOCKED';report.reason=safeCode(e);}finally{running=false;report.finishedAt=now();report.durationMs=Date.parse(report.finishedAt)-Date.parse(report.startedAt);report.transport=client.metrics();report.cacheHits=cacheHits;report.acceptance='REQUIRES_REVIEW_OF_EACH_GATE';}})();
+  const task=(async()=>{try{await smoke();if(mode==='universe')await coverage();report.status='MEASURED';}catch(e){report.status='BLOCKED';report.reason=safeCode(e);if(report.universe)report.universe.status='BLOCKED';}finally{
+   running=false;report.finishedAt=now();report.durationMs=Date.parse(report.finishedAt)-Date.parse(report.startedAt);report.transport=client.metrics();
+   report.runTransport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,(report.transport[k]||0)-(initialMetrics[k]||0)]));
+   if(report.universe){report.universe.unattempted=518-report.universe.attempted;report.universe.missingHistorical=518-report.universe.historicalPass;report.universe.missingIntraday=518-report.universe.intradayPass;}
+   report.cacheHits=cacheHits;report.acceptance='REQUIRES_REVIEW_OF_EACH_GATE';
+  }})();
   return task;
  }
  return {start,status:()=>report?structuredClone(report):{status:'NOT_RUN'},running:()=>running,clear:()=>{cancelled=true;cacheEpoch++;cache.clear();inflight.clear();},daily};
