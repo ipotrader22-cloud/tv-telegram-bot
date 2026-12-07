@@ -237,6 +237,33 @@ run. Memory-only credentials and full reports remain intentionally ephemeral;
 do not infer successful continuation from deployment Live status or add storage,
 paid capacity or keepalive infrastructure without the appropriate authorization.
 
+## Reauthorization scope rejection — December 7, 18:27 ET
+
+The fresh authorization-code exchange returned a response rejected locally as
+`UNEXPECTED_TOKEN_SCOPE`; no owner session or market-data run was created. The
+earlier logger deliberately omitted raw scope values, so its precise contents
+are unknown. Public authorization-server/resource metadata still advertises
+`mcp.read`. Advertised additional scopes are not granted authorization to use
+them. The general IBKR Web API client-credentials documentation describes a
+different flow and does not establish this MCP response's scope semantics.
+
+Keep validation unchanged: when the response supplies `scope`, it must be exactly
+`mcp.read`; absence keeps the existing requested-scope behavior. Null, arrays,
+extra whitespace, duplicate names, identity scopes, write/order scopes and
+unknown names remain rejected. Explicitly repeat the fixed requested scope in
+both token grant requests. This is a conservative request constraint, not a
+verified server-side fix or an expansion of consent.
+
+On scope rejection only, emit `IBKR_TOKEN_SCOPE_REJECTED` with fixed format and
+boolean categories for exact/read/write/order/identity/offline/unknown presence
+and oversized strings. Bound inspection to 4096 characters, never serialize raw
+scope values, token bodies, arbitrary keys or callback parameters. Tokens still
+remain memory-only and a rejected response is never installed. Tests cover
+credential-safe diagnostics, unchanged rejection behavior, explicit requested
+scope on both grants, no owner session after rejection and successful fresh
+authorization afterward. Live retest requires new owner authorization; do not
+retry a consumed code or bypass the scope gate.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into

@@ -47,6 +47,17 @@ async function register(){
  if(typeof j.client_id!=='string'||!j.client_id||j.client_secret|| (j.token_endpoint_auth_method&&j.token_endpoint_auth_method!=='none'))throw fail('UNEXPECTED_CLIENT_REGISTRATION',502);
  return j.client_id;
 }
+// Fixed categories only: never log arbitrary scope strings or token payloads.
+function tokenScopeProfile(value){
+ const format=value===undefined?'ABSENT':value===null?'NULL':Array.isArray(value)?'ARRAY':typeof value==='string'?'STRING':'OTHER';
+ const names=typeof value==='string'&&value.length<=4096?value.split(' ').filter(Boolean):[];
+ const known=['mcp.read','mcp.write','mcp.orders.stage','mcp.orders.submit','openid','profile','email','account-ids','offline_access'];
+ return {format,exactRead:value===scope,readPresent:names.includes(scope),writePresent:names.includes('mcp.write'),
+  orderStagePresent:names.includes('mcp.orders.stage'),orderSubmitPresent:names.includes('mcp.orders.submit'),
+  identityScopePresent:names.some(n=>['openid','profile','email','account-ids'].includes(n)),
+  offlineAccessPresent:names.includes('offline_access'),unknownPresent:names.some(n=>!known.includes(n)),
+  oversized:typeof value==='string'&&value.length>4096};
+}
 function validateToken(t){
  if(typeof t.access_token!=='string'||!t.access_token||String(t.token_type).toLowerCase()!=='bearer')throw fail('INVALID_TOKEN_RESPONSE',502);
  if(t.scope!==undefined&&t.scope!==scope)throw fail('UNEXPECTED_TOKEN_SCOPE',502);
@@ -54,7 +65,11 @@ function validateToken(t){
  return {access:t.access_token,refresh:typeof t.refresh_token==='string'?t.refresh_token:null,expiresIn:Number.isFinite(t.expires_in)?t.expires_in:null};
 }
 async function token(params){
- return validateToken(await jsonRequest(issuer+'/oauth2/api/v1/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body:new URLSearchParams(params)}));
+ const response=await jsonRequest(issuer+'/oauth2/api/v1/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body:new URLSearchParams({...params,scope})});
+ try{return validateToken(response);}catch(e){
+  if(safeCode(e)==='UNEXPECTED_TOKEN_SCOPE')console.warn('IBKR_TOKEN_SCOPE_REJECTED',JSON.stringify(tokenScopeProfile(response.scope)));
+  throw e;
+ }
 }
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1);
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age);
@@ -133,4 +148,4 @@ async function handler(req,res){
  }catch(e){const code=safeCode(e),status=e instanceof DataError?e.status:502;console.warn('IBKR probe request failed',status,code);return output(res,status,{error:code});}
 }
 if(require.main===module){const server=http.createServer(handler);server.requestTimeout=30000;server.listen(process.env.PORT||10000,'0.0.0.0',()=>console.info('IBKR_MARKET_DATA_STAGING_STARTED orders=false persistentTokens=false financialWriter=false'));process.once('SIGTERM',()=>{collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();});}
-module.exports={handler,challenge,validateToken};
+module.exports={handler,challenge,validateToken,tokenScopeProfile};

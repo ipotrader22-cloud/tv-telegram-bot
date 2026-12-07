@@ -1,3 +1,21 @@
+## December 7, 2026 — IBKR reauthorization scope rejection
+
+Handbook update required: YES. At 18:27:34 ET, the fresh owner authorization
+failed with `UNEXPECTED_TOKEN_SCOPE` before credentials were installed or market
+data collection began. The old diagnostic did not retain the returned scope;
+its exact value and cause cannot be reconstructed. Public IBKR metadata still
+advertises `mcp.read`, alongside write/order scopes that this probe does not
+request or accept. Do not weaken the exact read-only scope check to proceed.
+
+The follow-up explicitly sends `mcp.read` on the authorization-code token
+exchange as well as registration, consent and refresh. A rejected response now
+logs only fixed type/boolean categories (`IBKR_TOKEN_SCOPE_REJECTED`), never the
+raw scope string, tokens, client IDs or callback data. This helps distinguish a
+malformed response from extra identity/write/order scopes without exposing the
+payload. It is not proof that the provider issue is resolved. Fresh interactive
+authorization after deployment remains necessary; do not replay the consumed
+authorization code. See the ADR and staging acceptance report for open gates.
+
 ## December 7, 2026 — Verified IBKR sample; full acceptance incomplete
 
 Handbook update required: YES. PR #454 deployed runtime
