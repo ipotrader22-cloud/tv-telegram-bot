@@ -91,6 +91,22 @@ shutdown. Do not add credential persistence, paid capacity or an unattended
 keepalive as an incidental workaround. Manual renewal was verified on December 6;
 automatic renewal is implemented and fixture-tested but remains live-unverified.
 
+## Reauthorization attempt at 18:27 ET
+
+Owner completed another official IBKR authorization. The token response was
+rejected as `UNEXPECTED_TOKEN_SCOPE` at `2026-12-07T23:27:34.175841204Z` before
+token installation or any new collection. No raw response/scope was retained;
+whether this was formatting, additional scopes or another malformed value is
+unknown. The completed morning sample remains valid evidence of that run, not
+of current authorization availability.
+
+The follow-up keeps exact read-only validation, repeats `mcp.read` explicitly on
+the code exchange and adds fixed-category scope-rejection diagnostics. All 37
+focused local tests pass, including a rejected expanded-scope HTTP callback that
+cannot create a session or expose tokens. Live resolution, automatic renewal and
+full universe coverage still require a new successful authorization. Do not
+claim a diagnosed provider cause from the generic prior error.
+
 ## Checks and boundaries
 
 PR head `bf59e877b48364288f820b43c438420acce6b945` passed
@@ -100,7 +116,8 @@ PostgreSQL tests executed. Local focused tests: 36 passed. Swing/calendar
 regression, syntax and diff checks passed. External health returned the exact
 deployed commit, and anonymous status/results returned 403 with no-store.
 These health/access controls were checked again after the December 7 17:04 ET
-wakeup. The documentation follow-up changes no runtime files and needs no deploy.
+wakeup. Documentation PR #455 changed no runtime files and needed no deploy;
+the later scope-diagnostic runtime follow-up requires its own CI and deployment.
 
 No broker orders, financial writes, strategy changes, production provider or
 production environment changes were made. Website, observer and writer latest
