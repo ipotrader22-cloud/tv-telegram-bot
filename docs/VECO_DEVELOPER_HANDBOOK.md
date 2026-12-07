@@ -28,6 +28,19 @@ disconnects the first. The diagnostic ChatGPT reconnection likely caused the
 later Render 401, but cannot explain its earlier tool errors. Keep subsequent
 Render acceptance exclusive; do not reconnect the ChatGPT IBKR connector.
 
+The subsequent exclusive Render sample resolved both AAPL and ES but rejected
+numeric-argument methods locally with IBKR_SCHEMA_UNSUPPORTED. The compatibility
+follow-up validates standard int32/int64/float/double formats without coercion
+or unsafe integer rounding, and adds fixed-vocabulary schema profiles. Unknown
+validation rules remain blocked. Numeric format support is a compatibility fix;
+the exact live schema cause and successful history/quotes still require retest.
+The exclusive universe run logged completion after about 592 seconds, but its
+full in-memory report was lost on idle wake before final counters were captured.
+Do not infer final coverage or automatic renewal from MEASURED. Completion now
+logs a sanitized aggregate receipt (counts, times, gate status, renewal count),
+never tokens, provider error text or market prices; full reports remain private
+and memory-only. Capture them during the active session.
+
 ## November 24, 2026 — Branch-specific repository instruction rollout
 
 Handbook update required: YES. Synchronize the common operating instructions

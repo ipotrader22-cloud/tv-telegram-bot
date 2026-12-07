@@ -10,6 +10,24 @@ const safeCode=e=>e instanceof DataError?e.code:'IBKR_OPERATION_FAILED';
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const SCHEMA_KEYS=new Set(['$schema','$id','$defs','definitions','$ref','title','description','default','examples','deprecated','readOnly','writeOnly','type','properties','required','additionalProperties','items','enum','const','anyOf','oneOf','allOf','minimum','maximum','exclusiveMinimum','exclusiveMaximum','minLength','maxLength','minItems','maxItems','uniqueItems','pattern','format']);
+const NUMERIC_FORMATS=['int32','int64','float','double'];
+const STANDARD_EXTRA_KEYS=['$comment','$anchor','$dynamicRef','$dynamicAnchor','$vocabulary','nullable','multipleOf','minProperties','maxProperties','dependencies','dependentRequired','dependentSchemas','contains','minContains','maxContains','prefixItems','additionalItems','propertyNames','patternProperties','unevaluatedProperties','unevaluatedItems','if','then','else','not','contentEncoding','contentMediaType','contentSchema'];
+function schemaProfile(schema){
+ const profile={numericFormats:[],unsupportedFormat:false,pattern:false,unsupportedKeyword:false,unsupportedReference:false,unsupportedStandardKeywords:[]};
+ function visit(s,depth=0){
+  if(!object(s)||depth>24)return;
+  if(Object.keys(s).some(k=>!SCHEMA_KEYS.has(k)))profile.unsupportedKeyword=true;
+  for(const key of STANDARD_EXTRA_KEYS)if(Object.hasOwn(s,key)&&!profile.unsupportedStandardKeywords.includes(key))profile.unsupportedStandardKeywords.push(key);
+  if(s.format){if(NUMERIC_FORMATS.includes(s.format)){if(!profile.numericFormats.includes(s.format))profile.numericFormats.push(s.format);}else profile.unsupportedFormat=true;}
+  if(s.pattern)profile.pattern=true;
+  if(s.$ref&&!/^#\/(\$defs|definitions)\/[A-Za-z0-9_-]+$/.test(s.$ref))profile.unsupportedReference=true;
+  for(const k of ['properties','$defs','definitions'])if(object(s[k]))for(const value of Object.values(s[k]))visit(value,depth+1);
+  for(const k of ['items','additionalProperties'])visit(s[k],depth+1);
+  for(const k of ['anyOf','oneOf','allOf'])if(Array.isArray(s[k]))for(const value of s[k])visit(value,depth+1);
+ }
+ visit(schema);profile.numericFormats.sort();profile.unsupportedStandardKeywords.sort();return profile;
+}
 
 // Only fixed local labels leave the response parser. Never copy provider error
 // text, arbitrary object keys, identifiers or credentials into diagnostics.
@@ -31,8 +49,7 @@ function validateSchema(s,v,root=s,depth=0){
  if(depth>24)fail('IBKR_SCHEMA_DEPTH');
  if(s===true)return;if(s===false)fail('IBKR_SCHEMA_INVALID');
  if(!object(s))fail('IBKR_SCHEMA_INVALID');
- const known=new Set(['$schema','$id','$defs','definitions','$ref','title','description','default','examples','deprecated','readOnly','writeOnly','type','properties','required','additionalProperties','items','enum','const','anyOf','oneOf','allOf','minimum','maximum','exclusiveMinimum','exclusiveMaximum','minLength','maxLength','minItems','maxItems','uniqueItems','pattern']);
- if(Object.keys(s).some(k=>!known.has(k)))fail('IBKR_SCHEMA_UNSUPPORTED');
+ if(Object.keys(s).some(k=>!SCHEMA_KEYS.has(k)))fail('IBKR_SCHEMA_UNSUPPORTED');
  if(s.$ref){
   if(!/^#\/(\$defs|definitions)\/[A-Za-z0-9_-]+$/.test(s.$ref))fail('IBKR_SCHEMA_UNSUPPORTED');
   const [,group,key]=s.$ref.split('/');validateSchema(root[group]?.[key],v,root,depth+1);
@@ -44,6 +61,17 @@ function validateSchema(s,v,root=s,depth=0){
  }
  if(s.type){const types=Array.isArray(s.type)?s.type:[s.type];
   if(!types.some(t=>({object:object(v),array:Array.isArray(v),string:typeof v==='string',number:typeof v==='number'&&Number.isFinite(v),integer:Number.isSafeInteger(v),boolean:typeof v==='boolean',null:v===null})[t]))fail('IBKR_SCHEMA_INVALID');}
+ if(s.format){
+  if(!NUMERIC_FORMATS.includes(s.format))fail('IBKR_SCHEMA_UNSUPPORTED');
+  // Numeric contract IDs remain JSON numbers within JavaScript's exact range.
+  // Never coerce strings or silently round a 64-bit identifier.
+  if(v!==null){
+   if(typeof v!=='number'||!Number.isFinite(v))fail('IBKR_SCHEMA_INVALID');
+   if(['int32','int64'].includes(s.format)&&!Number.isSafeInteger(v))fail('IBKR_SCHEMA_INVALID');
+   if(s.format==='int32'&&(v< -2147483648||v>2147483647))fail('IBKR_SCHEMA_INVALID');
+   if(s.format==='float'&&Math.abs(v)>3.4028234663852886e38)fail('IBKR_SCHEMA_INVALID');
+  }
+ }
  if(s.enum&&!s.enum.some(x=>JSON.stringify(x)===JSON.stringify(v)))fail('IBKR_SCHEMA_INVALID');
  if(Object.hasOwn(s,'const')&&JSON.stringify(s.const)!==JSON.stringify(v))fail('IBKR_SCHEMA_INVALID');
  if(object(v)){
@@ -184,12 +212,11 @@ function createMcpClient({getToken,onUnauthorized=()=>{},fetchFn=fetch,timeoutMs
   validateCall(name,args);
   for(let recovery=0;recovery<2;recovery++){
    if(!ready)await initialize();const tool=tools.get(name);if(!tool)fail('IBKR_TOOL_UNAVAILABLE');
-   validateSchema(tool.inputSchema,args);
    const stat=metrics.methods[name]??={attempted:0,succeeded:0,failed:0};stat.attempted++;
-   try{const result=unwrap(await rpc('tools/call',{name:tool.name,arguments:args}));stat.succeeded++;return result;}
+   try{validateSchema(tool.inputSchema,args);const result=unwrap(await rpc('tools/call',{name:tool.name,arguments:args}));stat.succeeded++;return result;}
    catch(e){stat.failed++;stat.lastError={code:safeCode(e),...(e instanceof DataError&&e.hints?{hints:e.hints}:{})};if(e.code!=='IBKR_SESSION_EXPIRED'||recovery)throw e;metrics.sessionResets++;}
   }
  }
- return {call:(name,args)=>serial(()=>invoke(name,args)),discover:()=>serial(async()=>{if(!ready)await initialize();return [...tools].map(([method,t])=>({method,schemaHash:t.schemaHash}));}),reset,metrics:()=>structuredClone(metrics)};
+ return {call:(name,args)=>serial(()=>invoke(name,args)),discover:()=>serial(async()=>{if(!ready)await initialize();return [...tools].map(([method,t])=>({method,schemaHash:t.schemaHash,schemaProfile:schemaProfile(t.inputSchema)}));}),reset,metrics:()=>structuredClone(metrics)};
 }
-module.exports={ENDPOINT,METHODS,DataError,fail,safeCode,digest,validateSchema,validateCall,readReply,unwrap,createMcpClient,errorHints};
+module.exports={ENDPOINT,METHODS,DataError,fail,safeCode,digest,validateSchema,validateCall,readReply,unwrap,createMcpClient,errorHints,schemaProfile};

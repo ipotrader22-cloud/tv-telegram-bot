@@ -6,6 +6,18 @@ const {indexUniverse}=require('./index-universe.cjs');
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(x)&&Number.isFinite(Date.parse(x));
 const dateAfter=date=>new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+function collectionReceipt(report,authentication){
+ const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+ const state=(value,allowed)=>allowed.includes(value)?value:'UNKNOWN';
+ const receipt={mode:state(report?.mode,['smoke','universe']),status:state(report?.status,['MEASURED','BLOCKED']),
+  startedAt:iso(report?.startedAt)?report.startedAt:null,finishedAt:iso(report?.finishedAt)?report.finishedAt:null,durationMs:count(report?.durationMs),
+  renewalCount:count(authentication?.renewals),authenticationState:state(authentication?.state,['AUTHORIZED','REFRESH_SUCCEEDED','SERVER_REJECTED_REAUTHORIZE','REFRESH_FAILED_REAUTHORIZE','AUTHORIZATION_REQUIRED']),
+  persistentTokens:false,financialWriter:false,orders:false};
+ if(report?.universe)receipt.universe=Object.fromEntries(['requested','attempted','identityVerified','historicalPass','intradayPass','quoteComplete','freshQuotes','unattempted','missingHistorical','missingIntraday'].map(k=>[k,count(report.universe[k])]));
+ receipt.transport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,count(report?.runTransport?.[k])]));
+ receipt.gates=Object.fromEntries(['aaplIdentity','aaplDaily','aaplIntraday','aaplQuote','aaplComparisons','es'].map(k=>[k,state(report?.[k]?.status,['OBSERVED','PASS','INCOMPLETE','BLOCKED'])]));
+ return receipt;
+}
 function completedSession(at){const et=localET(at),s=session(et.date);return s.open&&et.minute>=minutes(s.closeEt)?et.date:previousSession(et.date);}
 const minutes=s=>s.split(':').reduce((a,v,i)=>a+Number(v)*(i?1:60),0);
 function history(raw,{ticker,contractId,step='ONE_DAY',at=new Date().toISOString(),count=210}={}){
@@ -154,4 +166,4 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
  }
  return {start,status:()=>report?structuredClone(report):{status:'NOT_RUN'},running:()=>running,clear:()=>{cancelled=true;cacheEpoch++;cache.clear();inflight.clear();},daily};
 }
-module.exports={history,quote,stockIdentity,comparison,completedSession,createCollector};
+module.exports={history,quote,stockIdentity,comparison,completedSession,createCollector,collectionReceipt};

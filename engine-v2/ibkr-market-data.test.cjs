@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {createMcpClient,DataError,validateSchema,validateCall,readReply,safeCode,errorHints}=require('./ibkr-mcp-client.cjs');
+const {createMcpClient,DataError,validateSchema,validateCall,readReply,safeCode,errorHints,schemaProfile}=require('./ibkr-mcp-client.cjs');
 const {createTokenManager}=require('./ibkr-token-manager.cjs');
-const {history,quote,stockIdentity,comparison,completedSession,createCollector}=require('./ibkr-market-data.cjs');
+const {history,quote,stockIdentity,comparison,completedSession,createCollector,collectionReceipt}=require('./ibkr-market-data.cjs');
 const {previousSession,session}=require('../scripts/swing-market-calendar');
 const reply=(id,result,headers={})=>new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'content-type':'application/json',...headers}});
 const tool={name:'get_price_history',inputSchema:{type:'object',properties:{contract_id:{type:'integer'},security_type:{type:'string'},outside_rth:{type:'boolean'},step:{type:'string'},step_count:{type:'integer'}},required:['contract_id'],additionalProperties:false}};
@@ -137,4 +137,30 @@ test('HTTP 401 invalidates tokens even before the announced expiry',async()=>{
 test('interrupted universe is BLOCKED with explicit unattempted coverage',async()=>{
  let calls=0;const client={discover:async()=>[],metrics:()=>({requests:calls}),call:async()=>{calls++;throw new DataError(calls>7?'IBKR_AUTH_REQUIRED':'IBKR_TOOL_ERROR');}};
  const c=createCollector({client,now:()=>context.at});await c.start('universe');const r=c.status();assert.equal(r.status,'BLOCKED');assert.equal(r.universe.status,'BLOCKED');assert.equal(r.universe.unattempted,518-r.universe.attempted);assert.equal(r.universe.missingHistorical,518);assert.equal(r.runTransport.requests,calls);
+});
+test('numeric schema formats validate IDs without coercion or loss of precision',()=>{
+ for(const format of ['int32','int64']){validateSchema({type:'integer',format},265598);assert.throws(()=>validateSchema({type:'integer',format},'265598'));assert.throws(()=>validateSchema({type:'integer',format},2.5));}
+ validateSchema({type:'integer',format:'int32'},2147483647);assert.throws(()=>validateSchema({type:'integer',format:'int32'},2147483648));
+ validateSchema({type:'integer',format:'int64'},Number.MAX_SAFE_INTEGER);assert.throws(()=>validateSchema({type:'integer',format:'int64'},Number.MAX_SAFE_INTEGER+1));
+ validateSchema({type:['integer','null'],format:'int64'},null);
+ validateSchema({type:'number',format:'double'},7300.25);validateSchema({type:'number',format:'float'},7300.25);
+ assert.throws(()=>validateSchema({type:'number',format:'float'},1e39));assert.throws(()=>validateSchema({type:'number',format:'double'},Infinity));
+ assert.throws(()=>validateSchema({type:'integer',format:'unrecognized'},1),{code:'IBKR_SCHEMA_UNSUPPORTED'});
+});
+test('MCP numeric format discovery reaches tool call while unsafe input stays local',async()=>{
+ const formatted={...tool,inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,contract_id:{type:'integer',format:'int64'}}}};
+ const {client,calls}=fakeClient(b=>b.method==='tools/list'?reply(b.id,{tools:[formatted]}):null);
+ await client.call('get_price_history',args);assert.equal(calls.filter(c=>c.body.method==='tools/call').length,1);
+ assert.deepEqual((await client.discover())[0].schemaProfile.numericFormats,['int64']);
+ await assert.rejects(client.call('get_price_history',{...args,contract_id:Number.MAX_SAFE_INTEGER+1}));assert.equal(calls.filter(c=>c.body.method==='tools/call').length,1);
+});
+test('schema profiles expose capabilities only, not descriptions, examples or arbitrary keys',()=>{
+ const profile=schemaProfile({type:'object',properties:{PRIVATE_FIELD:{type:'integer',format:'int64',description:'PRIVATE_SECRET'},other:{format:'PRIVATE_FORMAT',pattern:'PRIVATE_PATTERN'}},PRIVATE_KEY:'PRIVATE_VALUE',$ref:'PRIVATE_REF'});
+ assert.deepEqual(profile,{numericFormats:['int64'],unsupportedFormat:true,pattern:true,unsupportedKeyword:true,unsupportedReference:true,unsupportedStandardKeywords:[]});assert.equal(JSON.stringify(profile).includes('PRIVATE'),false);
+ assert.deepEqual(schemaProfile({type:'integer',multipleOf:5,nullable:true}).unsupportedStandardKeywords,['multipleOf','nullable']);
+});
+test('completion receipt retains operational counts without credentials, prices or raw errors',()=>{
+ const receipt=collectionReceipt({mode:'universe',status:'MEASURED',startedAt:context.at,finishedAt:context.at,durationMs:1000,universe:{requested:518,attempted:518,identityVerified:500,rows:[{price:123,token:'PRIVATE'}]},runTransport:{requests:520,retries:1,raw:'PRIVATE'},aaplDaily:{status:'PASS',rows:[{price:123}],reason:'PRIVATE'},es:{status:'PRIVATE'},raw:'PRIVATE'}, {state:'REFRESH_SUCCEEDED',renewals:1,access:'PRIVATE'});
+ assert.equal(receipt.universe.attempted,518);assert.equal(receipt.renewalCount,1);assert.equal(receipt.gates.aaplDaily,'PASS');assert.equal(receipt.gates.es,'UNKNOWN');assert.equal(receipt.transport.requests,520);assert.equal(JSON.stringify(receipt).includes('PRIVATE'),false);assert.equal(JSON.stringify(receipt).includes('price'),false);
+ const malformed=collectionReceipt({mode:'PRIVATE',durationMs:Infinity,startedAt:'PRIVATE',universe:{attempted:'PRIVATE'}},{state:'PRIVATE',renewals:'PRIVATE'});assert.equal(JSON.stringify(malformed).includes('PRIVATE'),false);assert.equal(malformed.universe.attempted,null);
 });
