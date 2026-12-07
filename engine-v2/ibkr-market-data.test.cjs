@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {createMcpClient,DataError,validateSchema,validateCall,readReply,safeCode}=require('./ibkr-mcp-client.cjs');
+const {createMcpClient,DataError,validateSchema,validateCall,readReply,safeCode,errorHints}=require('./ibkr-mcp-client.cjs');
 const {createTokenManager}=require('./ibkr-token-manager.cjs');
 const {history,quote,stockIdentity,comparison,completedSession,createCollector}=require('./ibkr-market-data.cjs');
 const {previousSession,session}=require('../scripts/swing-market-calendar');
@@ -113,4 +113,28 @@ test('clearing authorization invalidates pending cache results',async()=>{
 test('valid provider IV accepted, negative invalid sentinels rejected',()=>{
  assert.deepEqual(quote({'option-midpoint-iv':{dailyIv:1,annualIv:15.87,isValid:true}}).impliedVolatility,{daily:1,annual:15.87,units:'PROVIDER_REPORTED'});
  assert.equal(quote({'option-midpoint-iv':{dailyIv:-1,annualIv:-15.87,isValid:false}}).impliedVolatility,null);
+});
+test('tool diagnostics expose only fixed labels, never upstream secrets or keys',async()=>{
+ const privateText='HTTP 403 forbidden session access_token=synthetic-private-value account=PRIVATE_ACCOUNT';
+ const {client}=fakeClient(b=>b.method==='tools/call'?reply(b.id,{isError:true,content:[{type:'text',text:privateText}]}):null);
+ await assert.rejects(client.call('get_price_history',args),{code:'IBKR_TOOL_ERROR'});
+ const metrics=client.metrics();assert.equal(metrics.methods.get_price_history.failed,1);
+ assert.deepEqual(metrics.methods.get_price_history.lastError.hints.httpStatuses,[403]);
+ assert.deepEqual(metrics.methods.get_price_history.lastError.hints.indicators,['authorization','session']);
+ assert.equal(JSON.stringify(metrics).includes('synthetic-private'),false);assert.equal(JSON.stringify(metrics).includes('PRIVATE_ACCOUNT'),false);
+ metrics.methods.get_price_history.failed=99;assert.equal(client.metrics().methods.get_price_history.failed,1);
+ assert.deepEqual(errorHints({content:[{type:'text',text:'opaque private response'}]}),{indicators:[],httpStatuses:[],textBlocks:1});
+});
+test('owner-pinned AAPL history is independently tested when search fails',async()=>{
+ const calls=[];const client={discover:async()=>[],metrics:()=>({}),call:async(method,a)=>{calls.push({method,a});if(method==='search_contracts')throw new DataError('IBKR_TOOL_ERROR');if(method==='get_price_history'&&a.step==='ONE_DAY')return dailyBars();throw new DataError('IBKR_TOOL_ERROR');}};
+ const c=createCollector({client,now:()=>context.at});await c.start('smoke');const r=c.status();assert.equal(r.aaplIdentity.status,'BLOCKED');assert.equal(r.aaplDaily.status,'PASS');assert.equal(r.aaplDaily.completedBars,210);assert.equal(r.aaplIntraday.status,'BLOCKED');assert.equal(r.aaplQuote.status,'BLOCKED');assert.equal(r.es.status,'BLOCKED');assert.equal(calls.filter(c=>c.method==='get_price_history').length,2);
+});
+test('HTTP 401 invalidates tokens even before the announced expiry',async()=>{
+ const manager=createTokenManager({renew:async()=>{throw Error('must not run');}});manager.install({access:'synthetic',refresh:'synthetic',client:'synthetic',expiresIn:600});
+ const c=createMcpClient({getToken:()=>manager.getToken(),onUnauthorized:()=>manager.reject(),spacingMs:0,wait:async()=>{},fetchFn:async()=>new Response(null,{status:401})});
+ await assert.rejects(c.discover(),{code:'IBKR_AUTH_REQUIRED'});assert.equal(manager.status().state,'SERVER_REJECTED_REAUTHORIZE');assert.equal(manager.status().expiresAt,null);await assert.rejects(manager.getToken(),{code:'IBKR_AUTH_REQUIRED'});
+});
+test('interrupted universe is BLOCKED with explicit unattempted coverage',async()=>{
+ let calls=0;const client={discover:async()=>[],metrics:()=>({requests:calls}),call:async()=>{calls++;throw new DataError(calls>7?'IBKR_AUTH_REQUIRED':'IBKR_TOOL_ERROR');}};
+ const c=createCollector({client,now:()=>context.at});await c.start('universe');const r=c.status();assert.equal(r.status,'BLOCKED');assert.equal(r.universe.status,'BLOCKED');assert.equal(r.universe.unattempted,518-r.universe.attempted);assert.equal(r.universe.missingHistorical,518);assert.equal(r.runTransport.requests,calls);
 });

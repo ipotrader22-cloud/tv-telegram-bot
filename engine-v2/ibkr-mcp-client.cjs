@@ -11,6 +11,20 @@ const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 
+// Only fixed local labels leave the response parser. Never copy provider error
+// text, arbitrary object keys, identifiers or credentials into diagnostics.
+function errorHints(result){
+ const text=JSON.stringify(result).slice(0,65536).toLowerCase();
+ const rules={authorization:/unauthori[sz]ed|not authorized|authentication|log.?in|sign.?in|access denied|forbidden|permission|consent|scope|oauth|token/,
+  session:/session|connected|connection required/,entitlement:/entitle|subscri|market data permission/,
+  validation:/validation|invalid argument|invalid parameter|required|missing|unexpected|not supported/,
+  unavailable:/unavailable|maintenance|temporar|not initialized|not initialised|timeout|timed out/,
+  notFound:/not found|unknown tool|does not exist/,internal:/internal|exception|error executing|failed to/};
+ return {indicators:Object.entries(rules).filter(([,rule])=>rule.test(text)).map(([name])=>name),
+  httpStatuses:[400,401,403,404,409,422,429,500,502,503,504].filter(n=>new RegExp('(?:http|status|code|error)[^0-9]{0,12}'+n+'\\b').test(text)),
+  textBlocks:Array.isArray(result?.content)?result.content.filter(c=>c.type==='text').length:0};
+}
+
 // A deliberately bounded JSON Schema subset. Unknown validation keywords fail
 // closed, instead of silently accepting a newly expanded upstream contract.
 function validateSchema(s,v,root=s,depth=0){
@@ -104,15 +118,16 @@ async function readReply(response,id,maxBytes=4*1024*1024){
  }finally{await reader.cancel().catch(()=>{});}
 }
 function unwrap(result){
- if(!object(result)||result.isError)fail('IBKR_TOOL_ERROR');
+ if(!object(result))fail('IBKR_TOOL_ERROR');
+ if(result.isError){const error=new DataError('IBKR_TOOL_ERROR');error.hints=errorHints(result);throw error;}
  if(object(result.structuredContent))return result.structuredContent;
  const blocks=result.content?.filter(c=>c.type==='text');
  if(blocks?.length!==1)fail('IBKR_TOOL_SHAPE');
  try{const v=JSON.parse(blocks[0].text);if(!object(v))fail('IBKR_TOOL_SHAPE');return v;}catch(e){if(e instanceof DataError)throw e;fail('IBKR_TOOL_SHAPE');}
 }
-function createMcpClient({getToken,fetchFn=fetch,timeoutMs=20000,wait=sleep,spacingMs=1100}={}){
+function createMcpClient({getToken,onUnauthorized=()=>{},fetchFn=fetch,timeoutMs=20000,wait=sleep,spacingMs=1100}={}){
  let sessionId=null,version=VERSIONS[0],ready=false,sequence=0,tail=Promise.resolve(),lastRequest=0;
- const tools=new Map();const metrics={requests:0,retries:0,rateLimited:0,sessionResets:0,totalMs:0};
+ const tools=new Map();const metrics={requests:0,retries:0,rateLimited:0,sessionResets:0,totalMs:0,methods:{}};
  function reset(){sessionId=null;ready=false;tools.clear();}
  async function rpc(method,params,{notify=false,retry=true}={}){
   const id=notify?undefined:++sequence;
@@ -124,7 +139,7 @@ function createMcpClient({getToken,fetchFn=fetch,timeoutMs=20000,wait=sleep,spac
    let response;const started=Date.now();lastRequest=started;metrics.requests++;
    try{
     response=await fetchFn(ENDPOINT,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify({jsonrpc:'2.0',...(notify?{}:{id}),method,params})});
-    if(response.status===401){reset();fail('IBKR_AUTH_REQUIRED',401);}
+    if(response.status===401){await response.body?.cancel();reset();onUnauthorized();fail('IBKR_AUTH_REQUIRED',401);}
     if(response.status===404&&sessionId){reset();fail('IBKR_SESSION_EXPIRED',409);}
     if(response.status===429){metrics.rateLimited++;}
     if(response.status===429||response.status>=500){
@@ -170,10 +185,11 @@ function createMcpClient({getToken,fetchFn=fetch,timeoutMs=20000,wait=sleep,spac
   for(let recovery=0;recovery<2;recovery++){
    if(!ready)await initialize();const tool=tools.get(name);if(!tool)fail('IBKR_TOOL_UNAVAILABLE');
    validateSchema(tool.inputSchema,args);
-   try{return unwrap(await rpc('tools/call',{name:tool.name,arguments:args}));}
-   catch(e){if(e.code!=='IBKR_SESSION_EXPIRED'||recovery)throw e;metrics.sessionResets++;}
+   const stat=metrics.methods[name]??={attempted:0,succeeded:0,failed:0};stat.attempted++;
+   try{const result=unwrap(await rpc('tools/call',{name:tool.name,arguments:args}));stat.succeeded++;return result;}
+   catch(e){stat.failed++;stat.lastError={code:safeCode(e),...(e instanceof DataError&&e.hints?{hints:e.hints}:{})};if(e.code!=='IBKR_SESSION_EXPIRED'||recovery)throw e;metrics.sessionResets++;}
   }
  }
- return {call:(name,args)=>serial(()=>invoke(name,args)),discover:()=>serial(async()=>{if(!ready)await initialize();return [...tools].map(([method,t])=>({method,schemaHash:t.schemaHash}));}),reset,metrics:()=>({...metrics})};
+ return {call:(name,args)=>serial(()=>invoke(name,args)),discover:()=>serial(async()=>{if(!ready)await initialize();return [...tools].map(([method,t])=>({method,schemaHash:t.schemaHash}));}),reset,metrics:()=>structuredClone(metrics)};
 }
-module.exports={ENDPOINT,METHODS,DataError,fail,safeCode,digest,validateSchema,validateCall,readReply,unwrap,createMcpClient};
+module.exports={ENDPOINT,METHODS,DataError,fail,safeCode,digest,validateSchema,validateCall,readReply,unwrap,createMcpClient,errorHints};
