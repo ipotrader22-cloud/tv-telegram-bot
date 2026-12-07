@@ -4,7 +4,7 @@ const http=require('node:http');
 const crypto=require('node:crypto');
 const {createMcpClient,DataError,safeCode}=require('./ibkr-mcp-client.cjs');
 const {createTokenManager}=require('./ibkr-token-manager.cjs');
-const {createCollector}=require('./ibkr-market-data.cjs');
+const {createCollector,collectionReceipt}=require('./ibkr-market-data.cjs');
 const {createShadowComparison}=require('./ibkr-shadow-comparison.cjs');
 const endpoint='https://api.ibkr.com/v1/api/mcp-public';
 const issuer='https://api.ibkr.com';
@@ -117,7 +117,7 @@ async function handler(req,res){
   if(req.method==='POST'&&['/collect/smoke','/collect/universe'].includes(path)){
    const f=await form(req);verifyForm(req,f);await tokens.getToken();
    if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
-   collector.start(path.endsWith('universe')?'universe':'smoke').then(()=>console.info('IBKR market-data collection',collector.status().status)).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
+   collector.start(path.endsWith('universe')?'universe':'smoke').then(()=>console.info('IBKR_MARKET_DATA_RECEIPT',JSON.stringify(collectionReceipt(collector.status(),tokens.status())))).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){

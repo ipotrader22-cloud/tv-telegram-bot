@@ -176,6 +176,47 @@ the other method results. Shadow comparison still requires validated daily data.
 Further staging deployment and authorization are needed to diagnose and retest;
 these changes do not establish successful market-data acceptance.
 
+## Exclusive-session schema follow-up
+
+PR #453 deployed `15b1fa55ff39d06ba66fe803b5afd5872f95a9ad` as
+`dep-dcb1bgd9el5s73b3ri30`, Live December 6 at 21:11:33 ET. Exact-head CI
+passed 573 tests plus five constrained-memory tests, zero failures/skips. Health
+confirmed the exact SHA; startup and anonymous 403/no-store gates passed.
+
+After fresh authorization, no ChatGPT IBKR calls were made. The 21:13:53 ET
+sample completed in 4,916 ms: both contract searches succeeded, AAPL matched
+265598, but history, snapshot and futures lookup stopped locally with
+IBKR_SCHEMA_UNSUPPORTED. Five HTTP requests, zero retries or HTTP 429s. This
+establishes independent Render contract retrieval, not OHLCV/quote acceptance.
+
+The compatibility change validates numeric formats int32, int64, float and
+double. Integer IDs must remain exact safe JSON numbers; int32 range and finite
+float/double values are enforced. Unknown formats and validation rules still
+fail closed. Fixed-vocabulary schema profiles report supported numeric formats,
+presence of patterns/unsupported references/rules, and known unsupported standard
+keyword names. No arbitrary schema keys, descriptions, examples or values are
+published. Method failure accounting now includes local schema validation.
+Numeric formats are a plausible cause, not a verified interpretation of the
+live schema; the next authenticated run must confirm the profile and result.
+Reference: [OpenAPI int64 format registry](https://spec.openapis.org/registry/format/int64).
+
+On December 7, the retained log showed the exclusive universe collection
+finished MEASURED at `2026-12-07T02:24:35.599Z`, approximately 592 seconds after
+its start. MEASURED does not mean data passed. The last captured intermediate
+report had 112 attempts, 63 verified identities and zero history/minute/quote
+passes; failures included local schema rejection, contract mismatch and tool
+errors. Idle wake then returned FORBIDDEN: the process's authorization and full
+report were lost. Final coverage counts and automatic renewal count cannot be
+recovered from that earlier status-only completion log and remain unverified.
+
+The follow-up emits `IBKR_MARKET_DATA_RECEIPT` with only fixed-vocabulary gate
+statuses, validated timestamps, nonnegative integer counts/duration, transport
+counters and renewal state/count. No credentials, provider error text, contract
+identifiers, per-symbol rows, market prices or volumes are logged. This preserves
+an aggregate operational receipt through ordinary Render log retention without
+persisting tokens or provisioning storage. Full private reports still need to
+be captured while the process and owner session are alive.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into
