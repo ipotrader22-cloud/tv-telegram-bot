@@ -23,6 +23,10 @@ records fixed-label per-method diagnostics, invalidates memory credentials on
 HTTP 401, and explicitly finalizes interrupted coverage as BLOCKED. AAPL's
 owner-pinned 265598 history/minute/quote probes run independently of search
 availability. See the ADR's dated evidence; no production provider activation.
+IBKR documents one AI platform connection per account: authorizing another
+disconnects the first. The diagnostic ChatGPT reconnection likely caused the
+later Render 401, but cannot explain its earlier tool errors. Keep subsequent
+Render acceptance exclusive; do not reconnect the ChatGPT IBKR connector.
 
 ## November 24, 2026 — Branch-specific repository instruction rollout
 

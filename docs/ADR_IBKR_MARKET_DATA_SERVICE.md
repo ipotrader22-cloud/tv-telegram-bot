@@ -152,8 +152,13 @@ identities/history/minutes/quotes, 418 unattempted. Transport lifetime counters
 There is no evidence establishing the rate-limit ceiling, historical volume
 semantics, quote freshness, or Render-origin futures/options data. AAPL search
 through the separate ChatGPT connector succeeded during the investigation; that
-does not establish independent Render access. The cause of early HTTP 401 remains
-unknown; do not assert session contention or broaden scope based on this result.
+does not establish independent Render access. That comparison reauthenticated
+the ChatGPT connector. IBKR's official connection FAQ states that authorizing a
+new AI platform disconnects the prior platform for the same account. This is a
+likely explanation for the later HTTP 401, not proof of token-expiry malfunction,
+and does not explain the preceding tool errors. Do not use/reconnect the ChatGPT
+IBKR connector during subsequent Render acceptance, and do not broaden scope.
+Reference: [IBKR connection FAQ](https://www.interactivebrokers.co.uk/support/faq/content/connecting-ibkr-account-ai-platform-1437187133).
 
 The follow-up adds per-method attempt/success/failure counts with fixed local
 error indicators and a small HTTP-status allowlist. Raw error messages, arbitrary
