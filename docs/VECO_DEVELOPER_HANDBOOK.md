@@ -1,3 +1,20 @@
+## December 6, 2026 — Independent IBKR market-data staging service
+
+Handbook update required: YES. The existing isolated authorization probe now
+includes a read-only MCP transport, memory-only automatic token renewal, strict
+completed-session OHLCV checks, ES futures/options sampling, pinned 518-security
+coverage measurement, bounded caching and AAPL Google/Yahoo shadow comparison.
+See [ADR_IBKR_MARKET_DATA_SERVICE.md](ADR_IBKR_MARKET_DATA_SERVICE.md) for exact
+allowlist, security, measurement limits, acceptance steps and rollback.
+
+Start/run remains `node engine-v2/ibkr-auth-discovery.cjs` on the existing probe
+only. The owner authorizes this staging deployment; no production provider,
+financial writer, strategy, broker execution, Sheets, database or email change.
+No token persistence is added: restart/deploy/free-plan spin-down requires
+interactive reauthorization. A Live deployment is not market-data acceptance.
+MEASURED reports retain missing data, stale/frozen status and unverified volume
+units. Exact-head CI and authenticated Render-origin evidence are separate gates.
+
 ## November 24, 2026 — Branch-specific repository instruction rollout
 
 Handbook update required: YES. Synchronize the common operating instructions

@@ -1,0 +1,145 @@
+# ADR: Independent IBKR market-data staging service 1.0
+
+Date: December 6, 2026. Scope: isolated read-only staging, never a production
+provider activation. Owner request authorizes implementation, tests and deployment
+to the existing probe only. Runtime acceptance is separate from source/CI/Live.
+
+## Boundary and source
+
+Repository `ipotrader22-cloud/tv-telegram-bot`; PR base
+`engine-v2-ibkr-market-data`; entrypoint `engine-v2/ibkr-auth-discovery.cjs`.
+Render `vixale-ibkr-auth-probe`, service `srv-dc2fh66k1f9s73fr7n4g`, Trader's
+workspace `tea-d86vflpkh4rs73f3t7n0`, Oregon, free plan, one instance,
+auto-deploy OFF. Existing build/start commands syntax-check/run that entrypoint.
+No dependency installation, extra paid resource, environment change or persistent
+disk is needed. The inherited engine writer, database, email, Sheets, bridge,
+website and strategy modules are not activated.
+
+Baseline observed LIVE: `57ca530313a6aa597cd7d5ee1ac75a101f213c2d`, deployment
+`dep-dc2fmp68bjmc73fibh8g`. The branch head at task start is `5af96ab` (later
+documentation only). Preserve the original working checkout and unrelated edits.
+
+## Transport and authorization
+
+`ibkr-mcp-client.cjs` sends requests only to
+`https://api.ibkr.com/v1/api/mcp-public`, with redirects prohibited. It negotiates
+MCP initialization, sends initialized notification, retains session IDs in memory,
+pages tool discovery, validates input schemas, parses JSON and bounded SSE,
+matches JSON-RPC IDs and refuses server requests. It supports protocol versions
+2025-03-26, 2025-06-18 and 2025-11-25. Unsupported schema validation keywords
+fail closed; provider schema hashes are recorded for review.
+
+Only six exact semantic tools are callable: `search_contracts`, `search_futures`,
+`get_price_history`, `get_price_snapshot`, `get_option_parameters`, and
+`get_option_data`. Discovery may resolve their exact bare, `ibkr_`, or
+`interactive_brokers_ibkr_` names. No generic method passthrough, account inspection,
+watchlist/alert change, instruction creation, order, prompt or resource operation
+exists. The explicit allowlist is enforced independently of MCP annotations.
+
+Requests are serialized with at least 1.1 seconds between starts. Each HTTP/body
+operation has a 20-second deadline and 4 MiB response cap. Transport/429/5xx
+failures get at most three attempts; Retry-After above 30 seconds defers instead
+of retrying early. A 404 session loss permits one new handshake. Auth denial,
+schema drift, invalid data and tool errors fail closed. Metrics describe the
+observed conservative workload, **not the provider's maximum rate capacity**.
+
+OAuth remains public-client PKCE S256, fixed official origin/issuer, exact
+`mcp.read`, state plus browser binding, owner-secret/CSRF admission, HttpOnly
+Secure cookies and no-store responses. No IBKR password is collected locally.
+All action routes are owner-session/CSRF protected. User-supplied tool names,
+contract IDs, endpoint URLs or arbitrary payloads are not accepted by the UI.
+
+`ibkr-token-manager.cjs` renews 60 seconds before expiry and before a request
+near expiry. Renewal is single-flight and adopts rotated refresh tokens. A
+failed or ambiguous refresh clears authorization without replaying a potentially
+consumed token. Browser authorization lasts two hours; its expiry does not turn
+refresh tokens into persistent credentials. Disconnect/SIGTERM clears tokens.
+No token, client ID, session ID, owner secret or raw provider error is logged.
+
+**Recovery limitation:** restart, deployment, crash or free-plan spin-down loses
+tokens. Recovery requires interactive owner authorization at the probe. Automatic
+restart recovery is impossible under the retained memory-only restriction.
+Encrypted storage alone is insufficient: durable storage, managed encryption
+keys, access control, rotation/revocation and audit must receive separate security
+approval. This release implements none of that and does not raise the Render tier.
+
+## Data contracts and measurement
+
+`ibkr-market-data.cjs` binds equities to exact ticker, US country, primary listing
+and STK identity. AAPL must resolve to 265598. It requests 211 daily bars, excludes
+an incomplete current session, and checks the most recent 210 completed NYSE
+sessions, vector lengths, timestamps, ordering, uniqueness, OHLC hierarchy and
+finite nonnegative actual provider volume. No imputation or volume multiplier is
+applied. Unknown calendar years fail closed. Volume units remain explicitly
+unverified until live comparison/provider evidence establishes Engine suitability.
+
+Minute coverage requests two days and measures the latest completed session's
+09:31 through close-minus-one-minute slots using the maintained NYSE calendar.
+Exact 09:30 opening availability is reported separately and never substituted
+with 09:31. Zero-volume bars are retained as provider observations; this collector
+does not certify the engine's stricter positive-volume target proof or complete
+multi-session held-lot scan. No scores, lots or financial decisions are produced.
+
+ES is independently searched by exact root, CME and FUT/FOP sections; the active
+ladder is verified and sorted by expiry. The earliest unexpired expiry is an
+explicit front-month sample, not an assertion that it is the most liquid. Two
+nearest non-regular option expirations and a small bounded ATM strike range are
+sampled. Duplicate dates with multiple classes block rather than silently choose.
+Option calls/puts are batched below the 100-data-point cap. This samples daily
+expirations; it does not claim exhaustive coverage of every strike or expiration.
+
+Snapshots keep REALTIME/DELAYED/FROZEN/DELAYED_FROZEN/NOT_SUBSCRIBED/UNKNOWN
+classification separate from source LAST age. Missing/crossed bid/ask, absent
+Greeks, invalid IV (`isValid:false`, including negative sentinels), and stale LAST
+remain explicit. Bid/ask and Greeks timestamps are not supplied by the observed
+schema, so their freshness is not independently certified from LAST timestamps.
+
+The `universe` action measures all 518 pinned members without shrinking the
+manifest. It records membership hash, identity/historical/intraday/quote counts,
+per-symbol failures and duration, transport retries/rate limits, quote age and
+cache hits. A 90-minute deadline or authorization failure produces a partial
+BLOCKED report; unattempted securities are not counted as successful. Caches are
+memory-only, bounded to 600 entries, coalesce requests and are cleared on new
+authorization/disconnect. Only the latest aggregate/per-security report is kept.
+
+`ibkr-shadow-comparison.cjs` compares AAPL's dated closes and volumes against the
+existing Google chart reader and Yahoo chart source, reporting matched dates and
+maximum differences. It is a shadow diagnostic, not a fallback or provider switch.
+No Sheets credentials are copied. Provider denial remains UNAVAILABLE. Broader
+cross-provider comparison, adjustment conventions and exchange-volume semantics
+remain acceptance limitations until measured and reviewed.
+
+## Acceptance and operations
+
+1. Pass scoped unit/HTTP/security tests and exact-head Engine 2 Shadow Tests
+   (Node 20, disposable PostgreSQL 16); inspect actual jobs, not path skips.
+2. Review narrow diff, push and PR to the IBKR branch, merge only that branch.
+3. Re-read service identity/branch/start/auto-deploy and previous Live commit;
+   manually deploy the existing probe. Verify exact Live SHA, startup receipt,
+   external `/health`, and anonymous 403 for `/status` and `/results`.
+4. At `https://vixale-ibkr-auth-probe.onrender.com/`, owner enters the existing
+   probe secret and completes official IBKR consent. Never put secrets in chat.
+5. Run the AAPL/ES sample, inspect `/results` or authenticated `/status`, then
+   run the 518-member measurement and verify renewal. Results are private/no-store.
+6. Treat `MEASURED` as completion of requests only. Review every data gate.
+   Closed-market, frozen or incomplete quotes do not certify real-time acceptance.
+   Record Render-origin evidence separately from ChatGPT connector experiments.
+
+Initial local focused tests pass; full CI, staging rollout and authenticated
+Render data evidence must be recorded in the release report. No market coverage
+percentage, successful independent data retrieval or Engine-ready claim is implied
+by this ADR. Production services and financial records must remain unchanged.
+
+## Rollback
+
+Stop collection/disconnect if needed; revert this narrow change through a PR into
+the IBKR branch and manually redeploy that branch. Alternatively deploy the retained
+known-good probe revision above through Render's reviewed rollback flow. Verify
+Live SHA/startup/health again. OAuth must be completed again after either direction
+of deployment. No DB, portfolio, Sheet, broker journal, production source, secret,
+scope or trading rollback is required or authorized. Keep auto-deploy off.
+
+References: [IBKR custom MCP connector](https://www.ibkrguides.com/releasenotes/connector-v1.1.5.htm),
+[MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports),
+[Render deploy lifecycle](https://render.com/docs/deploys),
+[Render health checks](https://render.com/docs/health-checks).
