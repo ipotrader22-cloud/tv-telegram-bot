@@ -9,7 +9,7 @@ const dateAfter=date=>new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOStri
 function collectionReceipt(report,authentication){
  const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
  const state=(value,allowed)=>allowed.includes(value)?value:'UNKNOWN';
- const receipt={mode:state(report?.mode,['smoke','universe']),status:state(report?.status,['MEASURED','BLOCKED']),
+ const receipt={mode:state(report?.mode,['smoke','universe']),status:state(report?.status,['RUNNING','MEASURED','BLOCKED']),
   startedAt:iso(report?.startedAt)?report.startedAt:null,finishedAt:iso(report?.finishedAt)?report.finishedAt:null,durationMs:count(report?.durationMs),
   renewalCount:count(authentication?.renewals),authenticationState:state(authentication?.state,['AUTHORIZED','REFRESH_SUCCEEDED','SERVER_REJECTED_REAUTHORIZE','REFRESH_FAILED_REAUTHORIZE','AUTHORIZATION_REQUIRED']),
   persistentTokens:false,financialWriter:false,orders:false};

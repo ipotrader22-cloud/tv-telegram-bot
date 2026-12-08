@@ -264,6 +264,44 @@ scope on both grants, no owner session after rejection and successful fresh
 authorization afterward. Live retest requires new owner authorization; do not
 retry a consumed code or bypass the scope gate.
 
+## Active-run observation — December 7, 22:22 ET
+
+The scope follow-up successfully authorized an independent Render session with
+a refresh token at approximately 18:37 ET; no broader response scope was accepted.
+The next universe run started `2026-12-07T23:37:52.882Z`. The monitoring turn was
+interrupted when tool approval review hit a usage limit. At 22:22 ET, Render's
+wakeup screen and startup at `2026-12-08T03:22:23.779342027Z` established a new
+process; there was no completion receipt. Full counts and renewal cannot be
+inferred. The exact shutdown time is unknown.
+
+[Render's free-service documentation](https://render.com/docs/free) specifies
+idle shutdown after 15 minutes without inbound traffic, and possible restarts
+at any time. An outgoing broker collection is not incoming browser activity.
+The owner-authorized staging results page now sends `Refresh: 30; url=/results`
+only to an authenticated owner while the collector is running. It stops after
+completion/failure or owner-session expiry, never restarts collection, and makes
+no broker call itself. Keep the page open and the computer awake. A suspended
+browser or closed page still cannot guarantee completion. This is an active-run
+status display; there is no independent uptime service, scheduler or paid tier.
+
+`ibkr-collection-observer.cjs` observes an existing collection promise and emits
+the existing fixed-field aggregate receipt immediately and every 60 seconds.
+The timer is cleared on both resolution and rejection; logger failures do not
+alter collection. Log labels distinguish `IBKR_MARKET_DATA_PROGRESS`,
+`IBKR_MARKET_DATA_RECEIPT`, `IBKR_COLLECTION_FAILED` and, on graceful shutdown,
+`IBKR_MARKET_DATA_INTERRUPTED`. RUNNING is now an allowed receipt status.
+Progress may have null final duration/transport totals; it never implies final
+coverage. A SIGTERM receipt precedes credential clearing, without containing
+credentials. SIGKILL can still lose the latest interval and full report.
+
+Tests isolate both OAuth and the MCP transport before client construction; the
+HTTP test confirms running-only refresh, anonymous 403 without refresh, no
+refresh after failure, and no broker calls from status reads. Observer tests
+verify partial counters, renewal observations, sanitization and timer cleanup.
+No token persistence, response-scope relaxation, method expansion, financial
+writer, production provider or strategy change. Full live acceptance remains
+pending a new supervised run after this deployment.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into

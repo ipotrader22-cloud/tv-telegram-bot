@@ -6,6 +6,7 @@ const {createMcpClient,DataError,safeCode}=require('./ibkr-mcp-client.cjs');
 const {createTokenManager}=require('./ibkr-token-manager.cjs');
 const {createCollector,collectionReceipt}=require('./ibkr-market-data.cjs');
 const {createShadowComparison}=require('./ibkr-shadow-comparison.cjs');
+const {observeCollection}=require('./ibkr-collection-observer.cjs');
 const endpoint='https://api.ibkr.com/v1/api/mcp-public';
 const issuer='https://api.ibkr.com';
 const redirect='https://vixale-ibkr-auth-probe.onrender.com/callback';
@@ -128,11 +129,15 @@ async function handler(req,res){
   }
   if(!authorized(req))throw fail('FORBIDDEN',403);
   if(req.method==='GET'&&path==='/status')return output(res,200,{authorized:true,requestedScope:scope,authentication:tokens.status(),marketData:collector.status(),persistentTokens:false,orders:false});
-  if(req.method==='GET'&&path==='/results')return html(res,'<p><a href="/">Controls</a> · <a href="/results">Refresh results</a> · <a href="/status">JSON report</a></p><p>MEASURED means collection finished, not acceptance. Missing fields, stale quotes and unverified volume units remain explicit gates.</p><pre>'+escapeHtml(JSON.stringify({authentication:tokens.status(),marketData:collector.status()},null,2))+'</pre>');
+  if(req.method==='GET'&&path==='/results'){
+   const updating=collector.running();
+   if(updating)res.setHeader('Refresh','30; url=/results');
+   return html(res,'<p><a href="/">Controls</a> · <a href="/results">Refresh results</a> · <a href="/status">JSON report</a></p>'+(updating?'<p>Collection is running. This page refreshes every 30 seconds until collection stops. Keep it open and your computer awake to follow progress.</p>':'')+'<p>MEASURED means collection finished, not acceptance. Missing fields, stale quotes and unverified volume units remain explicit gates.</p><pre>'+escapeHtml(JSON.stringify({authentication:tokens.status(),marketData:collector.status()},null,2))+'</pre>');
+  }
   if(req.method==='POST'&&['/collect/smoke','/collect/universe'].includes(path)){
    const f=await form(req);verifyForm(req,f);await tokens.getToken();
    if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
-   collector.start(path.endsWith('universe')?'universe':'smoke').then(()=>console.info('IBKR_MARKET_DATA_RECEIPT',JSON.stringify(collectionReceipt(collector.status(),tokens.status())))).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
+   observeCollection(collector.start(path.endsWith('universe')?'universe':'smoke'),{report:()=>collector.status(),authentication:()=>tokens.status(),emit:(kind,receipt)=>console.info({progress:'IBKR_MARKET_DATA_PROGRESS',complete:'IBKR_MARKET_DATA_RECEIPT',failed:'IBKR_COLLECTION_FAILED'}[kind],JSON.stringify(receipt))}).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){
@@ -147,5 +152,5 @@ async function handler(req,res){
   return output(res,404,{error:'NOT_FOUND'});
  }catch(e){const code=safeCode(e),status=e instanceof DataError?e.status:502;console.warn('IBKR probe request failed',status,code);return output(res,status,{error:code});}
 }
-if(require.main===module){const server=http.createServer(handler);server.requestTimeout=30000;server.listen(process.env.PORT||10000,'0.0.0.0',()=>console.info('IBKR_MARKET_DATA_STAGING_STARTED orders=false persistentTokens=false financialWriter=false'));process.once('SIGTERM',()=>{collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();});}
+if(require.main===module){const server=http.createServer(handler);server.requestTimeout=30000;server.listen(process.env.PORT||10000,'0.0.0.0',()=>console.info('IBKR_MARKET_DATA_STAGING_STARTED orders=false persistentTokens=false financialWriter=false'));process.once('SIGTERM',()=>{if(collector.running())console.info('IBKR_MARKET_DATA_INTERRUPTED',JSON.stringify(collectionReceipt(collector.status(),tokens.status())));collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();});}
 module.exports={handler,challenge,validateToken,tokenScopeProfile};
