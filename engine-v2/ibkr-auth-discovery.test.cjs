@@ -2,7 +2,12 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');
 // Synthetic test-only secret. No runtime environment or credentials are loaded.
 process.env.IBKR_PROBE_OWNER_SECRET='synthetic-test-owner-'.repeat(4);
+// MCP captures fetch at construction. Bind it to a test-only transport before
+// loading the handler so collection tests can never contact the real broker.
+const initialFetch=global.fetch;let brokerFetch=()=>{throw Error('Unmocked test transport');};
+global.fetch=(...args)=>brokerFetch(...args);
 const {handler,validateToken,tokenScopeProfile}=require('./ibkr-auth-discovery.cjs');
+global.fetch=initialFetch;
 test('token response cannot expand mcp.read or omit expiry',()=>{
  assert.throws(()=>validateToken({access_token:'x',token_type:'bearer',scope:'mcp.write',expires_in:3600}));
  assert.throws(()=>validateToken({access_token:'x',token_type:'bearer',scope:'mcp.read'}));
@@ -28,14 +33,17 @@ test('real HTTP OAuth/CSRF/session controls and credential-safe errors',async()=
  const nativeFetch=global.fetch,nativeWarn=console.warn,warnings=[];console.warn=(...args)=>warnings.push(args.join(' '));
  const server=http.createServer(handler);await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port,origin='https://vixale-ibkr-auth-probe.onrender.com';let tokenRequests=0;
- const brokerCalls=[];let responseScope='mcp.read mcp.orders.submit private-scope-sentinel';
+ const brokerCalls=[];let responseScope='mcp.read mcp.orders.submit private-scope-sentinel',allowMcp=false,releaseMcp,enteredMcp;
+ const mcpEntered=new Promise(resolve=>{enteredMcp=resolve;});
  global.fetch=async(url,opts={})=>{
   if(String(url).startsWith(base))return nativeFetch(url,opts);
   brokerCalls.push(String(url));assert.equal(new URL(url).origin,'https://api.ibkr.com');assert.equal(opts.redirect,'error');
   if(String(url).endsWith('/register'))return Response.json({client_id:'synthetic-client',token_endpoint_auth_method:'none'});
   if(String(url).endsWith('/token')){tokenRequests++;const p=new URLSearchParams(opts.body);assert.equal(p.get('resource'),'https://api.ibkr.com/v1/api/mcp-public');assert.equal(p.get('scope'),'mcp.read');return Response.json({access_token:'synthetic-private-access',refresh_token:'synthetic-private-refresh',token_type:'Bearer',scope:responseScope,expires_in:3600});}
+  if(allowMcp&&String(url).endsWith('/mcp-public'))return new Promise(resolve=>{releaseMcp=()=>resolve(Response.json({jsonrpc:'2.0',id:JSON.parse(opts.body).id,error:{code:-32600,message:'synthetic-private-error'}}));enteredMcp();});
   throw Object.assign(Error('synthetic-private-access'),{code:'SYNTHETIC_PRIVATE'});
  };
+ brokerFetch=global.fetch;
  try{
   const health=await nativeFetch(base+'/health');assert.equal(health.headers.get('cache-control'),'no-store');assert.equal((await health.json()).financialWriter,false);
   for(const path of ['/status','/results'])assert.equal((await nativeFetch(base+path)).status,403);
@@ -63,8 +71,17 @@ test('real HTTP OAuth/CSRF/session controls and credential-safe errors',async()=
   assert.equal((await nativeFetch(base+'/callback?state='+state+'&code=synthetic-code',{headers:{cookie:pendingCookie}})).status,403);
   assert.equal((await post('/collect/smoke',{csrf:'bad'},cookies)).status,403);
   const refresh=await post('/refresh',{csrf},cookies);assert.equal(refresh.status,200);assert.equal((await refresh.json()).refreshTest,'PASS');assert.equal(tokenRequests,3);
-  const disconnect=await post('/disconnect',{csrf},cookies);assert.equal(disconnect.status,303);assert.equal((await nativeFetch(base+'/status',{headers:{cookie:cookies}})).status,403);
-  // No mutation tools or market data were reached by unauthorized requests.
+  // No market calls were made by unauthorized requests or ordinary results reads.
   assert.ok(brokerCalls.every(u=>u.endsWith('/register')||u.endsWith('/token')));
- }finally{global.fetch=nativeFetch;console.warn=nativeWarn;server.closeAllConnections();await new Promise(r=>server.close(r));}
+  const idle=await nativeFetch(base+'/results',{headers:{cookie:cookies}});assert.equal(idle.headers.get('refresh'),null);await idle.text();
+  allowMcp=true;assert.equal((await post('/collect/smoke',{csrf},cookies)).status,303);await mcpEntered;
+  const live=await nativeFetch(base+'/results',{headers:{cookie:cookies}});assert.equal(live.status,200);assert.equal(live.headers.get('refresh'),'30; url=/results');assert.equal(live.headers.get('cache-control'),'no-store');assert.match(await live.text(),/refreshes every 30 seconds/);
+  const anonymous=await nativeFetch(base+'/results');assert.equal(anonymous.status,403);assert.equal(anonymous.headers.get('refresh'),null);
+  releaseMcp();
+  let result;for(let attempt=0;attempt<20;attempt++){result=await (await nativeFetch(base+'/status',{headers:{cookie:cookies}})).json();if(result.marketData.status!=='RUNNING')break;await new Promise(setImmediate);}
+  assert.equal(result.marketData.status,'BLOCKED');
+  const stopped=await nativeFetch(base+'/results',{headers:{cookie:cookies}});assert.equal(stopped.headers.get('refresh'),null);assert.ok(!(await stopped.text()).includes('synthetic-private'));
+  assert.equal(brokerCalls.filter(u=>u.endsWith('/mcp-public')).length,1);
+  const disconnect=await post('/disconnect',{csrf},cookies);assert.equal(disconnect.status,303);assert.equal((await nativeFetch(base+'/status',{headers:{cookie:cookies}})).status,403);
+ }finally{global.fetch=nativeFetch;brokerFetch=()=>{throw Error('Unmocked test transport');};console.warn=nativeWarn;server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

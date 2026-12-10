@@ -1,3 +1,28 @@
+## December 7, 2026 — IBKR active-run progress and browser refresh
+
+Handbook update required: YES. PR #456 deployed
+`03f962ed635ca9044c759fe939d6889c11b21351`; fresh read-only authorization
+succeeded at approximately 18:37 ET with a refresh token. The universe run
+started `2026-12-07T23:37:52.882Z`. Monitoring was interrupted by a tool approval
+review usage limit. On resumption at 22:22 ET, the page showed Render waking
+the service, logs showed a new startup, and the old memory session was lost.
+No completion receipt exists for this run. Its final coverage and automatic
+renewal are unknown; the initial AUTHORIZED snapshot is not renewal evidence.
+
+The follow-up refreshes the authenticated `/results` page every 30 seconds only
+while collection is running. Keep that page open and the computer awake during
+acceptance. Refresh ends when the run stops or the owner session expires; it
+does not start another run or extend the two-hour browser authorization. This
+is a live progress display, not durable scheduling or a service-uptime guarantee.
+No external keepalive, paid tier, persistent credentials or production change.
+
+Sanitized aggregate receipts are now emitted at start and every 60 seconds while
+running, at completion, and before clearing state on SIGTERM when possible.
+Progress/interruption records are explicitly distinct from completion and are
+never acceptance. They omit per-security rows, prices and credentials. Hard kill
+can still lose the final interval, and log retention is limited. Capture the
+full private report during the active session. See the ADR and acceptance report.
+
 ## December 7, 2026 — IBKR reauthorization scope rejection
 
 Handbook update required: YES. At 18:27:34 ET, the fresh owner authorization

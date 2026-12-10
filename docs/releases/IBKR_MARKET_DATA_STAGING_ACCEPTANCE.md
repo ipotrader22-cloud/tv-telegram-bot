@@ -107,6 +107,31 @@ cannot create a session or expose tokens. Live resolution, automatic renewal and
 full universe coverage still require a new successful authorization. Do not
 claim a diagnosed provider cause from the generic prior error.
 
+## Successful reauthorization and second interrupted universe run
+
+PR #456 deployed `03f962ed635ca9044c759fe939d6889c11b21351` as
+`dep-dcbk46uk1f9s738mh0dg`, Live December 7 at 18:33:02 ET. CI run
+47945092353 passed 578 tests plus five constrained-memory tests, zero skips;
+37 focused local tests passed. Exact health SHA, startup and private-access
+checks passed. Scope rejection was not reproduced after the next fresh login:
+the browser showed AUTHORIZED with refreshTokenReceived=true and expiry
+`2026-12-07T23:47:35.550Z`. This proves that authorization succeeded; it does
+not establish the cause of the earlier rejection.
+
+The second full run started `2026-12-07T23:37:52.882Z`. A tool-approval usage
+limit interrupted the monitoring turn before counters were captured. On the
+next inspection at 22:22 ET, the browser displayed a service wakeup and logs
+showed startup at `2026-12-08T03:22:23.779342027Z`. Health still returned the
+same deployed commit, but protected results required authorization. No completion
+receipt was retained. This run supplies no final coverage or renewal evidence.
+
+The follow-up adds authenticated results-page refresh during active collection
+and sanitized progress receipts every 60 seconds, plus a best-effort receipt on
+SIGTERM. Closing/suspending the browser or stopping the service still requires
+interactive recovery. No credentials are persisted and no paid service or
+external keepalive is provisioned. All 40 focused local tests pass; full CI and
+the exact deployment must be recorded independently before a live rerun.
+
 ## Checks and boundaries
 
 PR head `bf59e877b48364288f820b43c438420acce6b945` passed
