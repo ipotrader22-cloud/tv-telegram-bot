@@ -1,3 +1,22 @@
+## December 10, 2026 — IBKR share-class spellings and acceptance evidence
+
+Handbook update required: YES. PR #457 is Live on the isolated probe at
+`8152ab80261211720fac524877f1ef43e2e73e35`; exact-head CI passed 581 tests
+plus five constrained-memory tests, zero failures/skips. Fresh authorization
+started a full 518-member measurement at `2026-12-10T23:50:20.378Z`.
+See the dated acceptance report for observed results, not deployment health
+alone. No production provider or financial writer is activated.
+
+The baseline exposed an identity spelling mismatch for BRK.B and BF.B. IBKR's
+published symbols are `BRK B` and `BF B`. The narrow follow-up uses these two
+explicit search aliases and accepts only their canonical/provider spellings
+with the existing exact US, primary exchange, STK and unique-match requirements.
+Wrong classes, other punctuation, foreign listings and ambiguous results remain
+blocked. The pinned manifest, cache keys and report tickers stay unchanged.
+All 41 focused tests pass; live alias verification requires the follow-up
+deployment and fresh memory-only authorization. Baseline measurements must not
+be relabeled as results from the fixed version.
+
 ## December 7, 2026 — IBKR active-run progress and browser refresh
 
 Handbook update required: YES. PR #456 deployed

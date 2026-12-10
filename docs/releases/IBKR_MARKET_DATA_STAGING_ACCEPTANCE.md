@@ -1,5 +1,30 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
+## December 10 observation deployment
+
+PR [#457](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/457)
+merged only into `engine-v2-ibkr-market-data`. Runtime
+`8152ab80261211720fac524877f1ef43e2e73e35`, deployment
+`dep-dcdji9e7bikc73ehmes0`, reached Live at
+`2026-12-10T23:43:56.449121Z`. Startup receipt at
+`2026-12-10T23:43:55.281342971Z` reported orders=false,
+persistentTokens=false and financialWriter=false. External health returned the
+exact SHA; anonymous status/results returned 403 with no-store and no Refresh
+header. Auto-deploy remains off. Website, observer and writer deployment
+identities remained unchanged from the task baseline.
+
+Exact PR head `16b24a5f5ba6094461c6a9798faf447b65c6ffa2` passed
+[CI run 48674847387](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/48674847387):
+581 tests plus five constrained-memory tests, zero failures/skips, including
+real disposable PostgreSQL and the dated research/NYSE calendar regression.
+All 40 focused local tests passed. These results establish code/deployment
+checks separately from the live market-data gates below.
+
+Fresh owner authorization succeeded with a refresh token and initial expiry
+`2026-12-10T23:59:53.932Z`. The full pinned-universe measurement started
+`2026-12-10T23:50:20.378Z`; the owner results page displayed running-only
+automatic refresh, and sanitized progress receipts appeared in Render logs.
+
 Evidence date: December 7, 2026. This is an isolated staging report, not
 production provider approval. Runtime source is
 `0d4cfc429d78fdcd2afcc6726f9bb891a9685c39` from PR #454, following PRs #452

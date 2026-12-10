@@ -90,19 +90,33 @@ test('ticker identity requires exact symbol, listing, country and STK',()=>{
  const row={symbol:'AAPL',country_code:'US',exchange:'NASDAQ',underlying_contract_id:265598,sections:[{security_type:'STK'}]};assert.equal(stockIdentity({results:[row]},'AAPL','NASDAQ'),265598);assert.throws(()=>stockIdentity({results:[row,row]},'AAPL','NASDAQ'));assert.throws(()=>stockIdentity({results:[{...row,symbol:'AAPU'}]},'AAPL','NASDAQ'));
 });
 test('shadow comparisons measure differences and do not approve provider substitution',()=>{const c=comparison([{date:'2026-12-04',close:100,volume:100}],[{date:'2026-12-04',close:101,volume:50}]);assert.equal(c.matched,1);assert.equal(c.maxVolumeRelative,1);assert.equal(c.interpretation,'DIFFERENCES_ONLY_NOT_PROVIDER_APPROVAL');});
+
+test('documented share-class aliases retain exact class, country, listing and uniqueness',()=>{
+ for(const [ticker,symbol] of [['BRK.B','BRK B'],['BF.B','BF B']]){
+  const row={symbol,country_code:'US',exchange:'NYSE',underlying_contract_id:123,sections:[{security_type:'STK'}]};
+  assert.equal(stockIdentity({results:[row]},ticker,'NYSE'),123);
+  assert.equal(stockIdentity({results:[{...row,symbol:ticker}]},ticker,'NYSE'),123);
+  for(const change of [{symbol:symbol.replace(/B$/,'A')},{symbol:symbol.replace(' ','-')},{country_code:'CA'},{exchange:'NASDAQ'},{sections:[{security_type:'OPT'}]}])assert.throws(()=>stockIdentity({results:[{...row,...change}]},ticker,'NYSE'),{code:'IBKR_CONTRACT_UNVERIFIED'});
+  assert.throws(()=>stockIdentity({results:[row,{...row,symbol:ticker}]},ticker,'NYSE'),{code:'IBKR_CONTRACT_UNVERIFIED'});
+ }
+ assert.throws(()=>stockIdentity({results:[{symbol:'OTHER B',country_code:'US',exchange:'NYSE',underlying_contract_id:123,sections:[{security_type:'STK'}]}]},'OTHER.B','NYSE'),{code:'IBKR_CONTRACT_UNVERIFIED'});
+});
 test('collector single-flight caches data and never imports writer',async()=>{
  let calls=0;const collector=createCollector({now:()=>context.at,client:{call:async()=>{calls++;return dailyBars();}}});const [a,b]=await Promise.all([collector.daily('AAPL',265598),collector.daily('AAPL',265598)]);assert.equal(calls,1);a.rows[0].close=999;assert.notEqual(b.rows[0].close,999);assert.equal((await collector.daily('AAPL',265598)).rows[0].close,101);collector.clear();
 });
 test('all 518 securities remain visible when historical/intraday data are unavailable',async()=>{
  const {indexUniverse}=require('./index-universe.cjs');const u=indexUniverse();
+ const queries=[];
  const client={discover:async()=>[],metrics:()=>({requests:0}),call:async(method,a)=>{
-  if(method==='search_contracts')return {results:[{symbol:a.query,country_code:'US',exchange:u.exchanges[a.query],underlying_contract_id:a.query==='AAPL'?265598:123,sections:[{security_type:'STK'}]}]};
+  if(method==='search_contracts'){queries.push(a.query);const canonical=({'BRK B':'BRK.B','BF B':'BF.B'})[a.query]||a.query;return {results:[{symbol:a.query,country_code:'US',exchange:u.exchanges[canonical],underlying_contract_id:a.query==='AAPL'?265598:123,sections:[{security_type:'STK'}]}]};}
   if(method==='get_price_history')throw Error('sensitive upstream error');
   if(method==='get_price_snapshot')return {};
   throw Error('unavailable');
  }};
  const c=createCollector({client});await c.start('universe');const r=c.status();
  assert.equal(r.universe.requested,518);assert.equal(r.universe.attempted,518);assert.equal(r.universe.rows.length,518);
+ assert.equal(r.universe.identityVerified,518);assert.ok(queries.includes('BRK B'));assert.ok(queries.includes('BF B'));assert.equal(queries.includes('BRK.B'),false);assert.equal(queries.includes('BF.B'),false);
+ for(const ticker of ['BRK.B','BF.B'])assert.ok(r.universe.rows.some(row=>row.ticker===ticker&&row.daily));
  assert.equal(r.universe.historicalPass,0);assert.equal(r.universe.intradayPass,0);assert.equal(r.universe.missingHistorical,518);
  assert.equal(JSON.stringify(r).includes('sensitive'),false);assert.equal(r.financialWriter,false);assert.equal(r.orders,false);
 });
