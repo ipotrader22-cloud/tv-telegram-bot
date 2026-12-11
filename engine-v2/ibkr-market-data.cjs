@@ -3,6 +3,7 @@ const {fail,safeCode,digest}=require('./ibkr-mcp-client.cjs');
 const {session,previousSession}=require('../scripts/swing-market-calendar');
 const {localET}=require('./market-data-adapter.cjs');
 const {indexUniverse}=require('./index-universe.cjs');
+const {coverageBatch}=require('./ibkr-coverage-batches.cjs');
 // Provider-specific spellings only; retain the pinned canonical universe keys.
 const equitySymbols=new Map([['BRK.B','BRK B'],['BF.B','BF B']]);
 const equitySymbol=ticker=>equitySymbols.get(ticker)||ticker;
@@ -12,10 +13,13 @@ const dateAfter=date=>new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOStri
 function collectionReceipt(report,authentication){
  const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
  const state=(value,allowed)=>allowed.includes(value)?value:'UNKNOWN';
- const receipt={mode:state(report?.mode,['smoke','universe']),status:state(report?.status,['RUNNING','MEASURED','BLOCKED']),
+ const receipt={mode:state(report?.mode,['smoke','universe','batch']),status:state(report?.status,['RUNNING','MEASURED','BLOCKED']),
+  commit:/^[a-f0-9]{40}$/.test(report?.commit||'')?report.commit:null,membershipHash:/^[a-f0-9]{64}$/.test(report?.membership?.hash||'')?report.membership.hash:null,
+  through:/^\d{4}-\d{2}-\d{2}$/.test(report?.through||'')?report.through:null,
   startedAt:iso(report?.startedAt)?report.startedAt:null,finishedAt:iso(report?.finishedAt)?report.finishedAt:null,durationMs:count(report?.durationMs),
   renewalCount:count(authentication?.renewals),authenticationState:state(authentication?.state,['AUTHORIZED','REFRESH_SUCCEEDED','SERVER_REJECTED_REAUTHORIZE','REFRESH_FAILED_REAUTHORIZE','AUTHORIZATION_REQUIRED']),
   persistentTokens:false,financialWriter:false,orders:false};
+ if(report?.batch)receipt.batch={...Object.fromEntries(['index','total','offset','size'].map(k=>[k,count(report.batch[k])])),membersHash:/^[a-f0-9]{64}$/.test(report.batch.membersHash||'')?report.batch.membersHash:null};
  if(report?.universe)receipt.universe=Object.fromEntries(['requested','attempted','identityVerified','historicalPass','intradayPass','quoteComplete','freshQuotes','unattempted','missingHistorical','missingIntraday'].map(k=>[k,count(report.universe[k])]));
  receipt.transport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,count(report?.runTransport?.[k])]));
  receipt.gates=Object.fromEntries(['aaplIdentity','aaplDaily','aaplIntraday','aaplQuote','aaplComparisons','es'].map(k=>[k,state(report?.[k]?.status,['OBSERVED','PASS','INCOMPLETE','BLOCKED'])]));
@@ -83,9 +87,9 @@ function comparison(left,right){
  }
  return {matched,missing:left.length-matched,maxCloseBps,maxVolumeRelative,status:matched===left.length?'COMPARED':'INCOMPLETE',interpretation:'DIFFERENCES_ONLY_NOT_PROVIDER_APPROVAL'};
 }
-function createCollector({client,now=()=>new Date().toISOString(),compareSources}={}){
+function createCollector({client,now=()=>new Date().toISOString(),compareSources,revision=process.env.RENDER_GIT_COMMIT}={}){
  const universe=indexUniverse();if(universe.candidates.length!==518)fail('IBKR_UNIVERSE_MISMATCH');
- const cache=new Map(),inflight=new Map();let cacheHits=0,report=null,running=false,cancelled=false,cacheEpoch=0;
+ const cache=new Map(),inflight=new Map();let cacheHits=0,report=null,running=false,cancelled=false,cacheEpoch=0,initialMetrics={};
  async function cached(key,ttl,fn){
   const hit=cache.get(key);if(hit&&hit.expires>Date.now()){cacheHits++;return structuredClone(hit.value);}
   if(inflight.has(key)){cacheHits++;return structuredClone(await inflight.get(key));}
@@ -140,10 +144,11 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
    return {expiry:front.last_trading_date,contractId:front.contract_id,exchange:'CME',ladderHash:digest(ladder),quote:snapshot,options};
   });
  }
- async function coverage(){
-  const result={status:'RUNNING',requested:518,attempted:0,identityVerified:0,historicalPass:0,intradayPass:0,quoteComplete:0,freshQuotes:0,rows:[]};report.universe=result;
-  for(const ticker of universe.candidates){
-   if(cancelled)fail('IBKR_COLLECTION_CANCELLED');if(Date.now()-Date.parse(report.startedAt)>90*60000)fail('IBKR_COLLECTION_DEADLINE');
+ async function coverage(candidates){
+  const result={status:'RUNNING',requested:candidates.length,attempted:0,identityVerified:0,historicalPass:0,intradayPass:0,quoteComplete:0,freshQuotes:0,rows:[]};report.universe=result;
+  for(const ticker of candidates){
+   if(cancelled)fail('IBKR_COLLECTION_CANCELLED');if(Date.now()-Date.parse(report.startedAt)>(report.mode==='batch'?10:90)*60000)fail('IBKR_COLLECTION_DEADLINE');
+   if(completedSession(now())!==report.through)fail('IBKR_COLLECTION_SESSION_CHANGED');
    const started=Date.now(),row={ticker};result.attempted++;
    try{
     const conid=stockIdentity(await cached('I:'+ticker,3600000,()=>client.call('search_contracts',{query:equitySymbol(ticker)})),ticker,universe.exchanges[ticker]);result.identityVerified++;
@@ -153,20 +158,27 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
    }catch(e){row.status='BLOCKED';row.reason=safeCode(e);if(['IBKR_AUTH_REQUIRED','IBKR_REAUTHORIZATION_REQUIRED','IBKR_RATE_LIMIT','IBKR_RETRY_DEFERRED'].includes(row.reason)){result.rows.push(row);throw e;}}
    row.durationMs=Date.now()-started;result.rows.push(row);
   }
-  result.status='MEASURED';result.missingHistorical=518-result.historicalPass;result.missingIntraday=518-result.intradayPass;
+  result.status='MEASURED';result.missingHistorical=result.requested-result.historicalPass;result.missingIntraday=result.requested-result.intradayPass;
  }
- function start(mode){
-  if(!['smoke','universe'].includes(mode))fail('IBKR_COLLECTION_MODE',400);if(running)fail('IBKR_COLLECTION_BUSY',409);
-  const initialMetrics=client.metrics();
-  running=true;cancelled=false;report={mode,status:'RUNNING',startedAt:now(),membership:universe.membership,productionProviderChanged:false,financialWriter:false,orders:false};
-  const task=(async()=>{try{await smoke();if(mode==='universe')await coverage();report.status='MEASURED';}catch(e){report.status='BLOCKED';report.reason=safeCode(e);if(report.universe)report.universe.status='BLOCKED';}finally{
+ function start(mode,{batchIndex}={}){
+  if(!['smoke','universe','batch'].includes(mode))fail('IBKR_COLLECTION_MODE',400);if(running)fail('IBKR_COLLECTION_BUSY',409);
+  if(mode!=='batch'&&batchIndex!==undefined)fail('IBKR_BATCH_INVALID',400);
+  const batch=mode==='batch'?coverageBatch(batchIndex):null,startedAt=now(),through=completedSession(startedAt);
+  initialMetrics=client.metrics();
+  running=true;cancelled=false;report={mode,status:'RUNNING',startedAt,through,commit:/^[a-f0-9]{40}$/.test(revision||'')?revision:null,membership:universe.membership,...(batch?{batch:batch.metadata}:{}),productionProviderChanged:false,financialWriter:false,orders:false};
+  const task=(async()=>{try{await smoke();if(mode!=='smoke')await coverage(batch?.candidates||universe.candidates);if(completedSession(now())!==report.through)fail('IBKR_COLLECTION_SESSION_CHANGED');if(mode==='batch'&&Date.now()-Date.parse(startedAt)>10*60000)fail('IBKR_COLLECTION_DEADLINE');report.status='MEASURED';}catch(e){report.status='BLOCKED';report.reason=safeCode(e);if(report.universe)report.universe.status='BLOCKED';}finally{
    running=false;report.finishedAt=now();report.durationMs=Date.parse(report.finishedAt)-Date.parse(report.startedAt);report.transport=client.metrics();
    report.runTransport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,(report.transport[k]||0)-(initialMetrics[k]||0)]));
-   if(report.universe){report.universe.unattempted=518-report.universe.attempted;report.universe.missingHistorical=518-report.universe.historicalPass;report.universe.missingIntraday=518-report.universe.intradayPass;}
+   if(report.universe){report.universe.unattempted=report.universe.requested-report.universe.attempted;report.universe.missingHistorical=report.universe.requested-report.universe.historicalPass;report.universe.missingIntraday=report.universe.requested-report.universe.intradayPass;}
    report.cacheHits=cacheHits;report.acceptance='REQUIRES_REVIEW_OF_EACH_GATE';
   }})();
   return task;
  }
- return {start,status:()=>report?structuredClone(report):{status:'NOT_RUN'},running:()=>running,clear:()=>{cancelled=true;cacheEpoch++;cache.clear();inflight.clear();},daily};
+ function status(){
+  if(!report)return {status:'NOT_RUN'};const snapshot=structuredClone(report);
+  if(running){const metrics=client.metrics();snapshot.durationMs=Date.parse(now())-Date.parse(report.startedAt);snapshot.runTransport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,(metrics[k]||0)-(initialMetrics[k]||0)]));}
+  return snapshot;
+ }
+ return {start,status,running:()=>running,clear:()=>{cancelled=true;cacheEpoch++;cache.clear();inflight.clear();},daily};
 }
 module.exports={history,quote,stockIdentity,comparison,completedSession,createCollector,collectionReceipt};

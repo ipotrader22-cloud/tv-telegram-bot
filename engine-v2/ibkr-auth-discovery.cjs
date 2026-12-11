@@ -7,6 +7,7 @@ const {createTokenManager}=require('./ibkr-token-manager.cjs');
 const {createCollector,collectionReceipt}=require('./ibkr-market-data.cjs');
 const {createShadowComparison}=require('./ibkr-shadow-comparison.cjs');
 const {observeCollection}=require('./ibkr-collection-observer.cjs');
+const {BATCH_COUNT,coverageBatch}=require('./ibkr-coverage-batches.cjs');
 const endpoint='https://api.ibkr.com/v1/api/mcp-public';
 const issuer='https://api.ibkr.com';
 const redirect='https://vixale-ibkr-auth-probe.onrender.com/callback';
@@ -96,7 +97,7 @@ async function handler(req,res){
   if(!enabled())return output(res,503,{error:'OWNER_SECRET_NOT_CONFIGURED'});
   if(req.method==='GET'&&(path==='/'||path==='/authorize')){
    const csrf=random();setCookie(res,'__Host-vixale_csrf',csrf,600);
-   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+control(csrf,'/collect/universe','Measure all 518 securities')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
+   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+'<p>Measure the full universe in eight short batches. Each batch has a separate completion receipt. Completed batches can be verified after a restart; authorization must be renewed separately. Run all eight on the same deployed version and completed trading session.</p>'+Array.from({length:BATCH_COUNT},(_,i)=>control(csrf,'/collect/batch/'+(i+1),'Measure batch '+(i+1)+' of '+BATCH_COUNT+' ('+coverageBatch(i+1).metadata.size+' securities)')).join('')+control(csrf,'/collect/universe','Measure all 518 in one long run')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
    return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Connect IBKR read-only</button></form>');
   }
   if(req.method==='POST'&&path==='/authorize'){
@@ -134,10 +135,11 @@ async function handler(req,res){
    if(updating)res.setHeader('Refresh','30; url=/results');
    return html(res,'<p><a href="/">Controls</a> · <a href="/results">Refresh results</a> · <a href="/status">JSON report</a></p>'+(updating?'<p>Collection is running. This page refreshes every 30 seconds until collection stops. Keep it open and your computer awake to follow progress.</p>':'')+'<p>MEASURED means collection finished, not acceptance. Missing fields, stale quotes and unverified volume units remain explicit gates.</p><pre>'+escapeHtml(JSON.stringify({authentication:tokens.status(),marketData:collector.status()},null,2))+'</pre>');
   }
-  if(req.method==='POST'&&['/collect/smoke','/collect/universe'].includes(path)){
+  const batchRoute=/^\/collect\/batch\/([1-8])$/.exec(path);
+  if(req.method==='POST'&&(['/collect/smoke','/collect/universe'].includes(path)||batchRoute)){
    const f=await form(req);verifyForm(req,f);await tokens.getToken();
    if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
-   observeCollection(collector.start(path.endsWith('universe')?'universe':'smoke'),{report:()=>collector.status(),authentication:()=>tokens.status(),emit:(kind,receipt)=>console.info({progress:'IBKR_MARKET_DATA_PROGRESS',complete:'IBKR_MARKET_DATA_RECEIPT',failed:'IBKR_COLLECTION_FAILED'}[kind],JSON.stringify(receipt))}).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
+   observeCollection(collector.start(batchRoute?'batch':path.endsWith('universe')?'universe':'smoke',batchRoute?{batchIndex:Number(batchRoute[1])}:{}),{report:()=>collector.status(),authentication:()=>tokens.status(),emit:(kind,receipt)=>console.info({progress:'IBKR_MARKET_DATA_PROGRESS',complete:'IBKR_MARKET_DATA_RECEIPT',failed:'IBKR_COLLECTION_FAILED'}[kind],JSON.stringify(receipt))}).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){
