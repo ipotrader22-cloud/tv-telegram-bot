@@ -7,6 +7,15 @@ started a full 518-member measurement at `2026-12-10T23:50:20.378Z`.
 See the dated acceptance report for observed results, not deployment health
 alone. No production provider or financial writer is activated.
 
+The run was interrupted by graceful shutdown at `2026-12-11T00:29:09.203321455Z`.
+The retained receipt has 499 attempts, 494 verified identities, 318 daily passes,
+491 minute passes, 493 complete quotes and 43 fresh LAST quotes. At least 19
+members were unattempted; no final transport totals or completed coverage claim.
+Four successful automatic token renewals are now independently live-verified.
+The stale browser page later woke the service and protected results returned
+403. Browser refresh cannot prevent idle shutdown while the browser/computer
+is suspended. Restart recovery remains interactive; tokens stay memory-only.
+
 The baseline exposed an identity spelling mismatch for BRK.B and BF.B. IBKR's
 published symbols are `BRK B` and `BF B`. The narrow follow-up uses these two
 explicit search aliases and accepts only their canonical/provider spellings

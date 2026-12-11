@@ -25,6 +25,64 @@ Fresh owner authorization succeeded with a refresh token and initial expiry
 `2026-12-10T23:50:20.378Z`; the owner results page displayed running-only
 automatic refresh, and sanitized progress receipts appeared in Render logs.
 
+## December 10 full-run interruption and verified automatic renewal
+
+The run above did not complete. The browser retained a stale RUNNING page at
+306 attempts when control resumed on December 11 at 01:39 ET. Render's
+`IBKR_MARKET_DATA_INTERRUPTED` receipt at `2026-12-11T00:29:09.203321455Z`
+records graceful shutdown after approximately 38 minutes 49 seconds, with:
+
+| Counter at interruption | Observed count |
+| --- | ---: |
+| Requested pinned securities | 518 |
+| Attempts started | 499 |
+| Identities verified | 494 |
+| Passing 210-session daily histories | 318 |
+| Passing minute histories | 491 |
+| Complete quotes | 493 |
+| LAST timestamps within 60 seconds | 43 |
+| Successful automatic token renewals | 4 |
+
+At least 19 securities were not attempted; the final in-flight attempt may be
+unfinished. These are partial counters, not completed coverage percentages.
+Transport totals and final duration were not finalized and cannot be inferred
+from null receipt fields. No completion receipt was present. The browser's
+last data preceded shutdown by approximately 15 minutes; idle shutdown is
+consistent with that timing, but the shutdown receipt does not identify its
+cause. On resumption a wakeup page was followed by protected results returning
+403. Active-page refresh does not operate while its browser/computer is suspended.
+
+Automatic renewal is now live-verified: the browser showed REFRESH_SUCCEEDED,
+renewals=1 and extended expiry `2026-12-11T00:08:53.366Z`, with collection
+continuing. Subsequent sanitized receipts recorded four renewals before shutdown.
+Memory-only restart recovery still requires interactive authorization. This is
+renewal evidence, not proof of uninterrupted unattended operation on a free
+instance. No token persistence, paid tier or independent keepalive was added.
+
+The initial AAPL sample independently returned 210 daily bars and 390 minute
+bars through December 10, zero missing, 09:30 present. Daily raw hash:
+`0eb2023c10d99ada636ed4457f77b480feb849cad9d0780791050d42822a963f`;
+minute raw hash:
+`965524b360b68326f9996607428dbbea6cc355fe76b89b1b08f03559807508d2`.
+AAPL subscription was REALTIME, valid spread and LAST age 41,849 ms. Google
+matched all 210 closing prices with zero difference; maximum relative volume
+difference remained 71.1254%. Yahoo was UNAVAILABLE. Initial AAPL and ES contract
+searches returned IBKR_TOOL_ERROR; the later universe AAPL identity succeeded.
+December 7 ES evidence below remains historical, not a successful December 10
+retest. Volume semantics, invalid OHLCV responses and quote freshness remain
+acceptance gates; engineReady remains false.
+
+Captured identity failures included AES, BF.B and BRK.B; later aggregate counts
+cannot reconstruct all failing symbols. AJG had 387 minute bars, two missing
+09:31-to-close slots and no 09:30 bar. AES's issuer confirms its acquisition
+and trading cessation on December 2; preserve its pinned membership and report
+unavailability rather than substitute another security. Reference:
+[AES transaction completion](https://www.aes.com/energy-insights/aes-announces-completion-acquisition-consortium-led-global-infrastructure-partners).
+The separately tested share-class alias follow-up does not retroactively
+improve these baseline counters. Full fixed-version coverage remains pending.
+
+## December 7 historical evidence
+
 Evidence date: December 7, 2026. This is an isolated staging report, not
 production provider approval. Runtime source is
 `0d4cfc429d78fdcd2afcc6726f9bb891a9685c39` from PR #454, following PRs #452
