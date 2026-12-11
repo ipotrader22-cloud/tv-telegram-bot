@@ -1,3 +1,37 @@
+## December 11, 2026 — Bounded IBKR coverage and verifiable receipts
+
+Handbook update required: YES. PR #458 is Live at
+`a2f6ee075049c1c9f233327254c098115a4adbc1`; 582 CI tests plus five
+constrained-memory tests passed, zero failures/skips. Its fresh Render sample
+verified AAPL 210 daily/390 minute bars through December 10, ES futures and eight
+daily options with spreads, Greeks and IV. Only one option LAST was fresh;
+separate bid/ask/Greeks timestamps and historical-volume compatibility remain
+unverified. The subsequent full run was interrupted at 347/518 attempts after
+three automatic renewals. See the dated acceptance report; no full coverage claim.
+
+Use the eight fixed short coverage batches on the isolated probe. Seven batches
+contain 65 pinned members and the eighth contains 63. No member is removed.
+Each action also runs the AAPL/ES sample; broker pacing and read-only guards stay
+unchanged. Batch collection checks a ten-minute budget between securities and
+before certifying completion; an in-flight bounded request may finish later.
+Budget/session changes produce BLOCKED, never a successful partial batch.
+
+Capture the private report before starting the next batch. Completed aggregate
+receipts remain in ordinary Render log retention after process loss; they contain
+only counts, hashes, dates, deployed commit and bounded batch identity, never
+credentials or prices. `aggregateBatchReceipts` in `ibkr-coverage-batches.cjs`
+accepts exactly one completed receipt for each batch, all on the same revision,
+pinned membership and completed trading session. Missing, duplicate, interrupted,
+wrong-membership or mixed-date/revision receipts are rejected. Sum collection
+duration separately from elapsed wall-clock span; MEASURED still requires data
+gate review. Old partial full-run receipts cannot fill missing batches.
+
+Restart requires owner authorization again, then only unmeasured batches need
+collection if their context still matches. This resumes measurement evidence,
+not credentials. No disk, database, paid tier, background keepalive or production
+change. This release's batch workflow remains live-unverified until authorized
+staging acceptance; the focused fixture suite passes 47 tests.
+
 ## December 10, 2026 — IBKR share-class spellings and acceptance evidence
 
 Handbook update required: YES. PR #457 is Live on the isolated probe at

@@ -1,5 +1,68 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
+## December 11 fixed-version acceptance
+
+PR [#458](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/458)
+deployed `a2f6ee075049c1c9f233327254c098115a4adbc1` to the isolated probe as
+`dep-dcdpnluk1f9s739ghg90`, Live `2026-12-11T06:45:04.244788Z`.
+Startup at `2026-12-11T06:44:59.74323767Z`, external exact-SHA health and
+anonymous 403/no-store/no-Refresh checks passed. Production deployment identities
+and main remain unchanged. Exact PR head
+`9642322d7fb00c7d3983a38969a472b08c313faa` passed
+[CI run 48730410442](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/48730410442):
+582 tests plus five constrained-memory tests, zero failures/skips. All 41 focused
+local tests passed. Full disposable PostgreSQL and dated research/calendar checks
+executed. The explicit BRK.B/BF.B symbol fix does not change pinned membership.
+
+Fresh owner authorization preceded the full-universe run starting
+`2026-12-11T06:47:20.333Z`. The initial Render-origin sample succeeded:
+
+| Gate | Observation |
+| --- | --- |
+| AAPL identity | Exact US/NASDAQ STK 265598 |
+| Daily history | 210 completed sessions through December 10; zero missing |
+| Minute history | 390 December 10 bars; zero missing; 09:30 present |
+| AAPL quote | REALTIME, valid spread, LAST age 51,448 ms |
+| ES futures | CME 515416632, expiry 20261218, REALTIME, LAST age 1,593 ms |
+| Daily options | December 11 EW2 and December 14 E2A, six chain rows each |
+| Eight sampled options | REALTIME, complete spreads, finite Greeks, valid IV |
+| Option LAST freshness | One fresh, six stale, one missing timestamp |
+
+Separate bid/ask and Greeks freshness remains unverified; provider subscription
+status cannot establish recency. Options are a bounded ATM sample, not all strikes.
+Google matched all 210 closes with zero difference; maximum relative volume
+difference remains 71.1254%, and Yahoo remains UNAVAILABLE. No volume repair,
+provider activation or strategy change is authorized by these observations.
+
+Sample hashes: AAPL daily
+`b9ed507bbd507561704f4675c8341c10a00b7344998020606bb44cfa826c7702`;
+AAPL minute
+`6bf85d477fe9e28a53cfb2c5a2cfdd8f3e768720ccb5925c3365543365c8e764`;
+ES ladder
+`7c9b5f91e6cb64fc6fbe1f6cf1085bd0cb1f046464d7ef8c9a6cc3067ccb375a`;
+December 11 option chain
+`a13a1a018c7f52e2960975c6f9b06215ad41e5a5cf1c3f2bccc345ae722bc6a8`;
+December 14 option chain
+`226cdd1dffffe3970b96daf4f9360c3bd422428b98b9733a3e9658bbd4776cb5`.
+
+The full run did not complete. A sanitized interruption receipt at
+`2026-12-11T07:18:31.26075677Z` records 347 attempts, 343 verified identities,
+221 daily passes, 342 minute passes, 337 complete quotes, 15 fresh LAST quotes
+and three successful renewals. At least 171 members were unattempted; a final
+in-flight attempt may be unfinished. No final transport totals or complete
+coverage percentages can be reconstructed. On resumption at 08:05 ET, protected
+results returned 403. The successful initial sample above remains evidence of
+that sample, not full-universe acceptance or durable authorization.
+
+The operational follow-up partitions the unchanged 518-security universe into
+eight fixed batches with independently verifiable completion receipts. This
+allows matching completed measurements to be retained across process loss;
+tokens remain memory-only and restart still requires interactive authorization.
+The focused suite passes 47 tests, including batch membership, subset counts,
+partial cancellation, session-boundary rejection, aggregate deduplication/context
+validation and authenticated/CSRF-protected routes. Live fixed-version batch
+coverage remains pending; do not combine these older partial runs as a full set.
+
 ## December 10 observation deployment
 
 PR [#457](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/457)

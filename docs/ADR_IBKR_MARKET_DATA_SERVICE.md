@@ -320,6 +320,47 @@ provider symbol correction; baseline coverage and live fixed-version coverage
 must remain separately labeled. No new method, scope, credential persistence,
 strategy rule or production provider is introduced.
 
+## December 11 fixed coverage batches
+
+The next full run also outlived active browser observation and received SIGTERM
+at `2026-12-11T07:18:31.26075677Z`, with 347 attempts and three renewals.
+Repeatedly restarting a 518-member run does not provide reliable complete
+measurement under the retained free-instance/memory-only constraints.
+
+Partition the unchanged deterministic manifest into eight nonoverlapping batches:
+seven of 65 and one of 63. Owner/CSRF-protected POST `/collect/batch/1` through
+`/collect/batch/8` are the only new action routes; arbitrary offsets, tickers,
+contract IDs and broker methods remain unavailable. Existing smoke/full-run
+routes stay compatible. Each batch runs the sample and its exact subset. A
+ten-minute batch budget is checked between securities and at completion; it is
+not an instantaneous cancellation of an in-flight bounded transport operation.
+Crossing a completed-session boundary blocks certification for both full and
+batch coverage. Missing/unattempted counts use the requested subset size.
+
+Private reports and sanitized receipts add deployed commit, completed-session
+date, manifest hash and batch index/offset/size/member hash. RUNNING snapshots
+now include elapsed duration and per-run transport deltas, so interruption
+diagnostics retain useful bounded progress instead of null final-only fields.
+The completed receipt is still distinct from progress or SIGTERM receipts.
+No token, client/session identifier, raw provider error or price enters logs.
+
+The offline `aggregateBatchReceipts` verifier requires all eight unique MEASURED
+receipts with exact planned subsets, the same commit, date and pinned membership,
+complete attempt counts, consistent missing counts and valid transport/time
+totals. It rejects malformed, duplicate, incomplete and mixed-context inputs.
+It summarizes data failures rather than converting collection completion into
+Engine readiness. No broker or network call is made by aggregation. Operators
+must select receipts from the verified staging service's logs and retain the
+private per-security report while it exists; a hash is not a signed attestation.
+
+Completed measurements can therefore survive process loss within Render log
+retention, without credential persistence or an always-on helper. Reauthorize
+after restart and collect the missing batches for the same context. If the
+deployed revision or completed-session date changes, start a new eight-batch
+evidence set. Do not aggregate old partial full runs, sum duplicate retries or
+claim simultaneous quote freshness across batches. All 47 focused tests pass;
+full CI, exact deployment and live batch acceptance must be recorded separately.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into
