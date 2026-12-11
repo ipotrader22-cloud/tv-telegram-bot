@@ -3,6 +3,9 @@ const {fail,safeCode,digest}=require('./ibkr-mcp-client.cjs');
 const {session,previousSession}=require('../scripts/swing-market-calendar');
 const {localET}=require('./market-data-adapter.cjs');
 const {indexUniverse}=require('./index-universe.cjs');
+// Provider-specific spellings only; retain the pinned canonical universe keys.
+const equitySymbols=new Map([['BRK.B','BRK B'],['BF.B','BF B']]);
+const equitySymbol=ticker=>equitySymbols.get(ticker)||ticker;
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const iso=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(x)&&Number.isFinite(Date.parse(x));
 const dateAfter=date=>new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);
@@ -67,7 +70,7 @@ function quote(raw,{at=new Date().toISOString()}={}){
  return {classification,last,bid,ask,sourceTime,ageMs,fresh,spreadValid,bidAskTimestampVerified:false,greeksTimestampVerified:false,halted:raw?.last?.halted===true,observedAt:at,greeks,impliedVolatility,complete:last!==null&&spreadValid&&classification!=='UNKNOWN',rawHash:digest(raw),fieldShapes:Object.fromEntries(['last','bid-ask','top-status','option-greeks','option-midpoint-iv'].map(k=>[k,raw?.[k]===null?'null':typeof raw?.[k]]))};
 }
 function stockIdentity(result,ticker,exchange){
- const matches=result?.results?.filter(r=>r.symbol===ticker&&r.country_code==='US'&&r.exchange===exchange&&r.sections?.some(s=>s.security_type==='STK'))||[];
+ const matches=result?.results?.filter(r=>[ticker,equitySymbol(ticker)].includes(r.symbol)&&r.country_code==='US'&&r.exchange===exchange&&r.sections?.some(s=>s.security_type==='STK'))||[];
  if(matches.length!==1||!Number.isSafeInteger(matches[0].underlying_contract_id))fail('IBKR_CONTRACT_UNVERIFIED');
  return matches[0].underlying_contract_id;
 }
@@ -143,7 +146,7 @@ function createCollector({client,now=()=>new Date().toISOString(),compareSources
    if(cancelled)fail('IBKR_COLLECTION_CANCELLED');if(Date.now()-Date.parse(report.startedAt)>90*60000)fail('IBKR_COLLECTION_DEADLINE');
    const started=Date.now(),row={ticker};result.attempted++;
    try{
-    const conid=stockIdentity(await cached('I:'+ticker,3600000,()=>client.call('search_contracts',{query:ticker})),ticker,universe.exchanges[ticker]);result.identityVerified++;
+    const conid=stockIdentity(await cached('I:'+ticker,3600000,()=>client.call('search_contracts',{query:equitySymbol(ticker)})),ticker,universe.exchanges[ticker]);result.identityVerified++;
     try{const h=await daily(ticker,conid);row.daily=summarize(h);if(h.status==='PASS')result.historicalPass++;}catch(e){row.daily={status:'BLOCKED',reason:safeCode(e)};}
     try{const m=await minute(ticker,conid);row.intraday=summarize(m);if(m.status==='PASS')result.intradayPass++;}catch(e){row.intraday={status:'BLOCKED',reason:safeCode(e)};}
     try{const q=quote(await client.call('get_price_snapshot',{contract_id:conid,exchange:'SMART',market_data_names:['bid_ask','last','top_status']}),{at:now()});row.quote={classification:q.classification,complete:q.complete,fresh:q.fresh,ageMs:q.ageMs,observedAt:q.observedAt};if(q.complete)result.quoteComplete++;if(q.fresh)result.freshQuotes++;}catch(e){row.quote={status:'BLOCKED',reason:safeCode(e)};}

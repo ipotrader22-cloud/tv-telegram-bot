@@ -302,6 +302,24 @@ No token persistence, response-scope relaxation, method expansion, financial
 writer, production provider or strategy change. Full live acceptance remains
 pending a new supervised run after this deployment.
 
+## December 10 share-class symbol normalization
+
+The live pinned-universe baseline failed exact identity for BRK.B and BF.B.
+The [official BRK B symbol FAQ](https://www.interactivebrokers.co.uk/support/faq/content/enter-symbol-berkshire-hathaway-class-40363782)
+and [IBKR US listings](https://www.interactivebrokers.com/en/?cntry=usa&f=4587&tag=Uni)
+document the provider spellings `BRK B` and `BF B`. Add only these explicit
+aliases to search and identity matching. Retain canonical pinned symbols in
+membership, cache keys and output. Do not generally replace punctuation or
+match company names. Exact country, primary listing, STK section and one result
+remain mandatory; duplicate canonical/alias rows are still ambiguous.
+
+Fixtures verify both classes, reject class A, other punctuation, foreign/wrong
+exchange/non-STK results and duplicates, and exercise all 518 collector rows
+without changing membership. All 41 focused tests pass. This is a narrow
+provider symbol correction; baseline coverage and live fixed-version coverage
+must remain separately labeled. No new method, scope, credential persistence,
+strategy rule or production provider is introduced.
+
 ## Rollback procedure
 
 Stop collection/disconnect if needed; revert this narrow change through a PR into
