@@ -54,6 +54,9 @@ jobs:
       - name: Verify index research with constrained Node heap
         run: node --max-old-space-size=320 --test engine-v2/index-universe.test.cjs
 
+      - name: Verify isolated IBKR recovery against disposable Valkey
+        run: node engine-v2/ibkr-valkey-integration.cjs
+
       - name: Probe historical PLTR one-minute evidence (research only)
         if: always()
         continue-on-error: true

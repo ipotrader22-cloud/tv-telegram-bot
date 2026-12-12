@@ -19,6 +19,12 @@ test('eight deterministic nonoverlapping batches preserve all 518 pinned members
 test('offline aggregation sums complete matching batches without treating data failures as passes',()=>{
  const r=aggregateBatchReceipts(receipts());assert.equal(r.universe.requested,518);assert.equal(r.universe.historicalPass,510);assert.equal(r.universe.missingHistorical,8);assert.equal(r.durationMs,8000);assert.equal(r.transport.requests,2072);assert.equal(r.acceptance,'REQUIRES_REVIEW_OF_EACH_GATE');
 });
+test('encrypted recovery batches must not be mixed with memory-only receipts',()=>{
+ const r=receipts();r[0].persistentTokens=true;
+ assert.throws(()=>aggregateBatchReceipts(r),{code:'IBKR_BATCH_CONTEXT_INVALID'});
+ for(const entry of r)entry.persistentTokens=true;
+ assert.equal(aggregateBatchReceipts(r).universe.attempted,518);
+});
 test('aggregation rejects missing, duplicate, interrupted and mixed-context receipts',()=>{
  assert.throws(()=>aggregateBatchReceipts(receipts().slice(1)),{code:'IBKR_BATCH_SET_INCOMPLETE'});
  for(const edit of [rs=>rs[7]=rs[0],rs=>rs[0].status='RUNNING',rs=>rs[0].status='BLOCKED',rs=>rs[0].mode='universe',rs=>rs[0].commit='b'.repeat(40),rs=>rs[0].through='2026-12-09',rs=>rs[0].membershipHash='b'.repeat(64),rs=>rs[0].batch.membersHash='b'.repeat(64),rs=>rs[0].batch.offset=10,rs=>rs[0].orders=true,rs=>rs[0].universe.attempted--,rs=>rs[0].universe.missingHistorical=0,rs=>rs[0].transport.requests=null,rs=>rs[0].finishedAt=null,rs=>rs[0].durationMs=999]){const rs=receipts();edit(rs);assert.throws(()=>aggregateBatchReceipts(rs));}

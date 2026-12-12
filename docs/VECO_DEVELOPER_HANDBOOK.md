@@ -1,3 +1,19 @@
+## December 12, 2026 — Encrypted recovery across IBKR probe restarts
+
+Handbook update required: YES. Owner approved encrypted refresh storage,
+without new expenditure. The optional private cache in the
+[staging ADR](ADR_IBKR_MARKET_DATA_SERVICE.md) supersedes the memory-only
+refresh restriction for this probe only. Neither the website disk nor the
+Engine 2 financial database is authorized. Authorization is still interactive
+on first use, lost cache, interrupted exchange or broker rejection.
+
+Check /health: persistentTokens means encrypted storage is configured outside
+the web process, not that a valid grant exists or that the cache is disk backed.
+With both settings absent it stays false. After a successful recovery, the
+owner still unlocks controls with the separate probe secret; a new IBKR consent
+page should not be needed. Only a verified read after cold restart proves
+broker recovery. No new market methods, trading or financial writer access.
+
 ## December 12, 2026 — IBKR session continuity
 
 Handbook update required: YES. On the isolated read-only probe, enter the
