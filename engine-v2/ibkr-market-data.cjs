@@ -18,7 +18,7 @@ function collectionReceipt(report,authentication){
   through:/^\d{4}-\d{2}-\d{2}$/.test(report?.through||'')?report.through:null,
   startedAt:iso(report?.startedAt)?report.startedAt:null,finishedAt:iso(report?.finishedAt)?report.finishedAt:null,durationMs:count(report?.durationMs),
   renewalCount:count(authentication?.renewals),authenticationState:state(authentication?.state,['AUTHORIZED','REFRESH_SUCCEEDED','SERVER_REJECTED_REAUTHORIZE','REFRESH_FAILED_REAUTHORIZE','AUTHORIZATION_REQUIRED']),
-  persistentTokens:false,financialWriter:false,orders:false};
+  persistentTokens:authentication?.persistentTokens===true,financialWriter:false,orders:false};
  if(report?.batch)receipt.batch={...Object.fromEntries(['index','total','offset','size'].map(k=>[k,count(report.batch[k])])),membersHash:/^[a-f0-9]{64}$/.test(report.batch.membersHash||'')?report.batch.membersHash:null};
  if(report?.universe)receipt.universe=Object.fromEntries(['requested','attempted','identityVerified','historicalPass','intradayPass','quoteComplete','freshQuotes','unattempted','missingHistorical','missingIntraday'].map(k=>[k,count(report.universe[k])]));
  receipt.transport=Object.fromEntries(['requests','retries','rateLimited','sessionResets','totalMs'].map(k=>[k,count(report?.runTransport?.[k])]));

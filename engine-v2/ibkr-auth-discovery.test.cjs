@@ -1,6 +1,8 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');
 // Synthetic test-only secret. No runtime environment or credentials are loaded.
+delete process.env.IBKR_RECOVERY_URL;
+delete process.env.IBKR_RECOVERY_KEY;
 process.env.IBKR_PROBE_OWNER_SECRET='synthetic-test-owner-'.repeat(4);
 // MCP captures fetch at construction. Bind it to a test-only transport before
 // loading the handler so collection tests can never contact the real broker.

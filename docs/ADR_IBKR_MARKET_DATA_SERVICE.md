@@ -84,7 +84,56 @@ Rollback: revert this change on the IBKR branch, deploy only the probe, verify
 health and protected routes, then authorize again. Prior live SHA:
 `26941c0e1934e1a4e666db7501b30b637cc754cf`.
 
-### Proposed restart recovery — NOT approved or enabled
+### December 12 amendment: encrypted recovery approved, no additional spend
+
+The owner separately approved encrypted refresh storage and investigation
+of existing paid infrastructure. This supersedes memory-only refresh storage
+for the isolated IBKR probe only. No shared production storage, paid upgrade,
+database migration, order access or unattended password/MFA login. The only
+existing disk belongs to the website and the paid database serves Engine 2.
+Use neither. This cache option is distinct from the durable proposal below.
+
+**Staging configuration.** One dedicated Oregon [Render Key Value](https://render.com/docs/key-value)
+Free instance, no external access, noeviction, persistence off. Enable internal
+authentication before connecting. In the probe's own Render environment set
+IBKR_RECOVERY_URL to its authenticated internal URL (default user, private
+red- hostname, port 6379) and IBKR_RECOVERY_KEY to an independently generated
+high-entropy secret (at least 32 random printable characters). Save together;
+deploy only the probe. Never put credentials into chat, source, CI or logs.
+The service checks its Render identity, requires anonymous GET to fail with
+NOAUTH, then authenticates. No retry of unknown writes. No settings means
+memory-only; partial settings fail closed. The cache is not a disk or KMS:
+the wrapping secret lives in the probe's Render environment. Restrict access
+to service administrators. Compromise of that service can expose the grant.
+
+**Lifecycle.** AES-256-GCM wraps a fresh random data key per record; the same
+algorithm with separate nonce and data key seals only client ID and refresh
+token. Both layers bind issuer, service, resource, scope and version. HKDF
+derives the wrapping key from the dedicated secret. The private store retains
+one ciphertext with seven-day expiry since last write. On startup or refresh,
+atomically replace the exact ciphertext with a random claim before the token
+exchange. Only the matching claim can commit the rotated record. A crash
+after claim leaves no usable grant; never retry an ambiguous exchange. A new
+interactive consent can replace a stranded claim. Refuse unreadable records.
+Disconnect clears memory and requires an acknowledged cache deletion. A 401
+invalidates the corresponding local grant and attempts conditional removal.
+If removal is unconfirmed, revoke access at IBKR before restarting. Rotate
+the wrapping secret by disconnecting, verifying deletion, replacing the secret,
+deploying and reauthorizing. Audit only fixed event labels. Never restore a
+previous record or snapshot.
+
+**Verification and rollback.** Free cache restart, upgrade or expiry loses
+the grant. The probe still sleeps on idle; renewal resumes on wake if IBKR
+accepts the grant. Verify Live commit, startup, health, anonymous 403/no-store,
+then consent, observe SAVED, restart only the probe and confirm CLAIMED,
+ROTATED, incremented renewal count, owner-only resume and an actual sample.
+Test disconnect and a second restart with synthetic grants in CI. Treat
+configuration, synthetic verification and successful live recovery separately.
+For rollback revoke at IBKR, clear the record, remove both recovery settings,
+restore probe revision 415a23825ca451fe2cf3837c2ff1555bd33091ca and verify
+memory-only health and protected routes. No production rollback.
+
+### Alternative durable recovery — not provisioned; separate spending approval required
 
 Separate approval required for credential persistence and additional costs.
 Use one always-on staging instance with a private durable volume and a

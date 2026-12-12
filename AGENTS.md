@@ -58,8 +58,11 @@ ADRs and any nested `AGENTS.md` before editing that subsystem.
   execution from this branch. Do not deploy the whole engine to the probe.
 - Preserve `mcp.read` scope, official IBKR issuer/origin checks, PKCE/state and
   browser binding, owner-secret/CSRF gates, no-store responses and sanitized
-  diagnostics. Tokens remain in process memory; never persist, print or copy
-  them, or ask for an IBKR password in the probe. Do not broaden permissions.
+  diagnostics. Access tokens stay in process memory. The December 12 owner
+  exception permits only encrypted refresh-token and client-ID recovery on
+  the isolated probe as defined in docs/ADR_IBKR_MARKET_DATA_SERVICE.md.
+  Never disclose credentials, collect an IBKR password, broaden permissions,
+  alter production resources or incur new charges for recovery.
 - The probe has no order path and is not an approved production quote provider.
   Successful OAuth, refresh, health or a LIVE deploy does not prove market-data
   entitlement, complete quote coverage or production acceptance. Do not wire it
