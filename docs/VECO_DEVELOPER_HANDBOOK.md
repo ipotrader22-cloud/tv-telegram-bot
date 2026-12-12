@@ -1,5 +1,14 @@
 ## December 12, 2026 — Encrypted recovery across IBKR probe restarts
 
+Live [recovery evidence](releases/IBKR_MARKET_DATA_STAGING_ACCEPTANCE.md):
+the probe rotated the saved read-only grant in a new process 4h 29m after
+the preceding rotation. A subsequent Render read returned 210 daily and 390
+minute AAPL bars, frozen ES futures and eight frozen option quotes. All eight
+had Greeks, none had validated IV. Market-hours freshness remains open.
+Browser sessions do not survive process replacement.
+Reload the root and enter only the probe owner secret to resume. A stale tab
+can still display the old controls. Do not infer quote access from rotation.
+
 Handbook update required: YES. Owner approved encrypted refresh storage,
 without new expenditure. The optional private cache in the
 [staging ADR](ADR_IBKR_MARKET_DATA_SERVICE.md) supersedes the memory-only

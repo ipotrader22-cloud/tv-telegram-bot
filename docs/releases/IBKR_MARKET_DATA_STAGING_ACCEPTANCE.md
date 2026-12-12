@@ -1,5 +1,48 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
+## December 12, 2026 — Live grant recovery after a cold start
+
+[PR #463](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/463)
+deployed `8331accaf2f8c378cfa33fa0d65e361be96a8769` as
+`dep-dcekrr6q1p3s73et5lf0`. [CI run 48980481056](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/48980481056)
+passed 596 tests plus five constrained-memory tests, zero skips or failures,
+and the disposable Valkey integration. The isolated free cache requires
+internal authentication; the external IP allowlist is empty.
+
+Render application events on December 12 (UTC), same deployment:
+
+| Time | Evidence |
+| --- | --- |
+| 14:14:40 | Original process saved a fresh encrypted grant. |
+| 14:23:39 | Same process claimed and rotated the grant. |
+| 18:52:45 | A different instance claimed the stored grant on startup. |
+| 18:52:46 | The new instance completed rotation before starting its HTTP listener. |
+| 18:56:38–18:56:59 | The recovered instance ran the AAPL/ES sample and emitted a MEASURED receipt with one renewal and both AAPL history gates passing. |
+
+This verifies a successful refresh exchange, encrypted record replacement
+and a broker read without renewed IBKR consent after 4h 29m between rotations.
+Continuous uptime and cache durability remain unproven.
+Health returned the exact SHA with storage enabled and orders, financial
+writer and production provider disabled. Anonymous status, results and session
+returned 403/no-store. The prior browser session no longer unlocked controls.
+After owner access resumed, the report showed REFRESH_SUCCEEDED and one renewal.
+
+The sample took 20.575 s, with 15 requests, one cache hit and zero retries,
+rate-limit responses or session resets. The private report showed:
+
+| Gate | December 12 post-recovery result |
+| --- | --- |
+| AAPL 265598 | 210 completed daily bars through December 11 and 390 minute bars for December 11 including 09:30 ET. Zero missing. |
+| AAPL shadow comparison | All 210 closes matched Google. Maximum relative volume difference 71.1254%. Yahoo unavailable on Render. Volume units unverified, Engine readiness false. |
+| AAPL quote | Frozen last, no bid or ask. |
+| ES 515416632 | Frozen bid 7082.75, ask 7083.25, last 7082.75. Last timestamp December 11 at 21:59:59 UTC. |
+| ES daily options | Six rows each for December 14 E2A and December 15 E3B. Four contracts sampled per expiry. All eight frozen with valid spreads and four Greeks each. Zero validated IV values. |
+
+The Saturday sample proves read access after recovery. Regular-session quote
+freshness and independent bid/ask and Greeks timestamps remain unverified.
+For recovery rollback follow the [staging ADR](../ADR_IBKR_MARKET_DATA_SERVICE.md);
+the evidence-only change requires no deployment.
+
 ## December 12, 2026 — All 518 measured; Engine 2 acceptance blocked
 
 PR [#459](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/459)
