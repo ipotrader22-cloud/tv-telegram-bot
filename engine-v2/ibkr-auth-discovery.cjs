@@ -18,7 +18,7 @@ const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&crypto.timingSafeEq
 const challenge=x=>hash(x).toString('base64url');
 const owner=process.env.IBKR_PROBE_OWNER_SECRET||'';
 const enabled=()=>owner.length>=32;
-let pending=null, session=null, busy=false;
+let pending=null, session=null, busy=false, disconnectEpoch=0;
 const fail=(code,status=400)=>new DataError(code,status);
 const tokens=createTokenManager({renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
 const marketClient=createMcpClient({getToken:()=>tokens.getToken(),onUnauthorized:()=>{tokens.reject();collector.clear();}});
@@ -76,6 +76,24 @@ async function token(params){
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1);
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age);
 const authorized=req=>session&&session.expires>Date.now()&&equal(cookie(req,'__Host-vixale_session'),session.id);
+function grantOwnerSession(res){
+ session={id:random(),expires:Date.now()+7200000};
+ setCookie(res,'__Host-vixale_session',session.id,7200);
+ res.writeHead(303,{Location:'/'});res.end();
+}
+function sessionMonitor(res){
+ const auth=tokens.status(),remaining=session.expires-Date.now();
+ const renewable=auth.refreshTokenReceived&&Date.parse(auth.expiresAt)>Date.now();
+ const watching=renewable&&remaining>60000;
+ if(watching)res.setHeader('Refresh','60; url=/session');
+ const message=!auth.expiresAt||Date.parse(auth.expiresAt)<=Date.now()?'IBKR authorization required.':
+  !renewable?'Automatic renewal unavailable.':watching?'Automatic renewal is enabled. This page checks local status every minute.':'Browser session ending. Reopen controls with the probe owner secret.';
+ return html(res,'<h2>Session monitor</h2><p>'+message+'</p>'+
+  '<p>Last authorization state: '+escapeHtml(auth.state)+'. Successful renewals since startup: '+auth.renewals+'.</p>'+
+  '<p>Current access expires: '+(auth.expiresAt||'unavailable')+'<br>Browser access ends: '+new Date(session.expires).toISOString()+'</p>'+
+  '<p>The monitor does not extend browser access or contact IBKR. A server restart clears authorization.</p>'+
+  '<a href="/">Return to controls</a>');
+}
 const escapeHtml=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const control=(csrf,action,label)=>'<form method="post" action="'+action+'"><input type="hidden" name="csrf" value="'+csrf+'"><button>'+label+'</button></form>';
 function output(res,status,obj){res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(obj));}
@@ -97,8 +115,8 @@ async function handler(req,res){
   if(!enabled())return output(res,503,{error:'OWNER_SECRET_NOT_CONFIGURED'});
   if(req.method==='GET'&&(path==='/'||path==='/authorize')){
    const csrf=random();setCookie(res,'__Host-vixale_csrf',csrf,600);
-   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+'<p>Measure the full universe in eight short batches. Each batch has a separate completion receipt. Completed batches can be verified after a restart; authorization must be renewed separately. Run all eight on the same deployed version and completed trading session.</p>'+Array.from({length:BATCH_COUNT},(_,i)=>control(csrf,'/collect/batch/'+(i+1),'Measure batch '+(i+1)+' of '+BATCH_COUNT+' ('+coverageBatch(i+1).metadata.size+' securities)')).join('')+control(csrf,'/collect/universe','Measure all 518 in one long run')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
-   return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Connect IBKR read-only</button></form>');
+   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. Credentials remain in memory; restart requires IBKR authorization again.</p><p><a href="/session">Monitor automatic renewal</a></p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+'<p>Measure the full universe in eight short batches. Each batch has a separate completion receipt. Completed batches can be verified after a restart; authorization must be renewed separately. Run all eight on the same deployed version and completed trading session.</p>'+Array.from({length:BATCH_COUNT},(_,i)=>control(csrf,'/collect/batch/'+(i+1),'Measure batch '+(i+1)+' of '+BATCH_COUNT+' ('+coverageBatch(i+1).metadata.size+' securities)')).join('')+control(csrf,'/collect/universe','Measure all 518 in one long run')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Clear in-memory authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
+   return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><p>Resume the existing read-only connection if available. Otherwise continue to IBKR to authorize access.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Resume or connect IBKR read-only</button></form>');
   }
   if(req.method==='POST'&&path==='/authorize'){
    console.info('IBKR authorization form received');
@@ -106,10 +124,27 @@ async function handler(req,res){
    if(Date.now()-authWindow>600000){authWindow=Date.now();authAttempts=0;}
    if(++authAttempts>10)throw fail('AUTHORIZATION_RATE_LIMIT',429);
    if(!equal(f.get('secret'),owner))throw fail('FORBIDDEN',403);
-   if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
    if(busy)throw fail('BUSY',409);busy=true;
+   const epoch=disconnectEpoch;
    try{
+    // Browser expiry is independent of the broker grant. Only the verified
+    // owner can resume; rotate browser access without disturbing a running job.
+    const auth=tokens.status();
+    if(auth.expiresAt&&!auth.refreshTokenReceived&&Date.parse(auth.expiresAt)-Date.now()<=60000)tokens.clear();
+    if(tokens.status().expiresAt){
+     try{
+      await tokens.getToken();
+      if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
+      return grantOwnerSession(res);
+     }catch(e){
+      if(safeCode(e)!=='IBKR_REAUTHORIZATION_REQUIRED'||tokens.status().state!=='REFRESH_FAILED_REAUTHORIZE')throw e;
+      // A rejected refresh clears the grant. Require a new consent flow.
+     }
+    }
+    if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
+    if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
     const client=await register(),state=random(),verifier=random(),browser=random();
+    if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
     pending={client,state,verifier,browser,expires:Date.now()+600000};
     const u=new URL(issuer+'/oauth2/authorize');
     u.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:redirect,scope,state,code_challenge:challenge(verifier),code_challenge_method:'S256',resource:endpoint});
@@ -120,15 +155,20 @@ async function handler(req,res){
   }
   if(req.method==='GET'&&path==='/callback'){
    if(!pending||pending.expires<Date.now()||!equal(url.searchParams.get('state'),pending.state)||!equal(cookie(req,'vixale_pending'),pending.browser))throw fail('INVALID_OR_EXPIRED_STATE',403);
-   const p=pending;pending=null;
+   if(busy)throw fail('BUSY',409);
+   const p=pending,epoch=disconnectEpoch;pending=null;
    if(url.searchParams.get('iss')&&url.searchParams.get('iss')!==issuer)throw fail('INVALID_ISSUER',403);
    const code=url.searchParams.get('code');if(!code||url.searchParams.has('error'))throw fail('AUTHORIZATION_NOT_GRANTED',403);
-   const t=await token({grant_type:'authorization_code',client_id:p.client,code,redirect_uri:redirect,code_verifier:p.verifier,resource:endpoint});
-   tokens.install({...t,client:p.client});marketClient.reset();collector.clear();
-   session={id:random(),expires:Date.now()+7200000};
-   setCookie(res,'__Host-vixale_session',session.id,7200);res.writeHead(303,{Location:'/'});return res.end();
+   busy=true;
+   try{
+    const t=await token({grant_type:'authorization_code',client_id:p.client,code,redirect_uri:redirect,code_verifier:p.verifier,resource:endpoint});
+    if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
+    tokens.install({...t,client:p.client});marketClient.reset();collector.clear();
+    return grantOwnerSession(res);
+   }finally{busy=false;}
   }
   if(!authorized(req))throw fail('FORBIDDEN',403);
+  if(req.method==='GET'&&path==='/session')return sessionMonitor(res);
   if(req.method==='GET'&&path==='/status')return output(res,200,{authorized:true,requestedScope:scope,authentication:tokens.status(),marketData:collector.status(),persistentTokens:false,orders:false});
   if(req.method==='GET'&&path==='/results'){
    const updating=collector.running();
@@ -143,7 +183,7 @@ async function handler(req,res){
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){
-   const f=await form(req);verifyForm(req,f);collector.clear();marketClient.reset();tokens.clear();session=null;
+   const f=await form(req);verifyForm(req,f);disconnectEpoch++;pending=null;collector.clear();marketClient.reset();tokens.clear();session=null;
    setCookie(res,'__Host-vixale_session','',0);res.writeHead(303,{Location:'/'});return res.end();
   }
   if(req.method==='POST'&&path==='/refresh'){

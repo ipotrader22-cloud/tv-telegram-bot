@@ -1,3 +1,21 @@
+## December 12, 2026 — IBKR session continuity
+
+Handbook update required: YES. On the isolated read-only probe, enter the
+probe owner secret and choose **Resume or connect IBKR read-only**. If the
+process still holds usable authorization, this rotates the two-hour browser
+session without another IBKR login, clearing reports or interrupting collection.
+Only one owner session is current. Otherwise complete official IBKR consent.
+Use **Monitor automatic renewal** for a private status view updated every
+minute while renewable. It stops before browser expiry and does not validate
+market data or extend the owner session. Reopen the root after a 403.
+
+The browser and IBKR have independent lifetimes. Automatic OAuth renewal
+continues in the running process even after browser expiry. Idle shutdown,
+restart, deploy, revocation or failed renewal can still require a fresh login.
+Disconnect cancels pending authorization and discards late callbacks. The
+[staging ADR](ADR_IBKR_MARKET_DATA_SERVICE.md) records the unapproved recovery
+design. No persistent token, paid tier or external keepalive was enabled.
+
 ## December 12, 2026 — IBKR coverage measured; Engine 2 acceptance blocked
 
 Handbook update required: YES. PR #459 is deployed on the isolated probe.

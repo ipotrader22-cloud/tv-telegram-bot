@@ -63,6 +63,49 @@ Encrypted storage alone is insufficient: durable storage, managed encryption
 keys, access control, rotation/revocation and audit must receive separate security
 approval. This release implements none of that and does not raise the Render tier.
 
+## December 12 — Separate browser access from the IBKR grant
+
+After the same owner-secret, CSRF and rate-limit checks, POST /authorize first
+checks for a usable in-memory grant, including the normal near-expiry refresh.
+The verified single owner can resume without repeating broker consent while
+that grant is valid. Treat the owner secret as access to this delegated
+read-only session, not just a registration key. Rotate the browser cookie,
+invalidate its predecessor, keep reports and leave the MCP client untouched.
+No public endpoint signals whether an authorization exists. Disconnect also
+invalidates outstanding registration and token exchange results. Rejected or
+ambiguous refresh is not replayed. No sign-in or MFA automation.
+
+Authenticated GET /session shows only status, counts and expiries. A 60-second
+page refresh stops on loss of renewal capability or in the last minute of
+the fixed two-hour session. It does not send broker requests, slide the cookie
+expiry or guarantee uptime. [Render Free](https://render.com/docs/free) can
+spin down after 15 minutes of inbound inactivity or restart at other times.
+Rollback: revert this change on the IBKR branch, deploy only the probe, verify
+health and protected routes, then authorize again. Prior live SHA:
+`26941c0e1934e1a4e666db7501b30b637cc754cf`.
+
+### Proposed restart recovery — NOT approved or enabled
+
+Separate approval required for credential persistence and additional costs.
+Use one always-on staging instance with a private durable volume and a
+dedicated managed encryption key. Restrict decryption to this service's
+identity and audit every key operation. Store only the rotating refresh token
+and client ID under authenticated envelope encryption, binding service, issuer,
+resource, version and exact mcp.read scope. Keep access tokens, cookies and
+PKCE material in memory. No broker password, MFA seed or browser profile.
+
+Serialize refresh and startup under an exclusive lock. Atomically mark the
+record in flight and sync before sending; sync and atomically replace after a
+validated response. Reject in-flight, ambiguous, stale, revoked or corrupt
+records; never replay a possibly consumed token or restore older snapshots.
+Require fresh consent on those failures. Disconnect must durably invalidate
+the record, prevent late writes and retire its key material before confirming.
+Rotate keys with audited re-encryption; log only fixed outcome codes. Test
+rotation, crash windows, revocation, disconnect, key denial and rollback with
+synthetic grants before enabling. Rollback must disable recovery and revoke
+the saved grant, never restore old ciphertext. Provider reauthorization can
+still be required. This proposal is not authorization to provision resources.
+
 ## Data contracts and measurement
 
 `ibkr-market-data.cjs` binds equities to exact ticker, US country, primary listing
