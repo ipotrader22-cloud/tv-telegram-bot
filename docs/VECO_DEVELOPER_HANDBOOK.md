@@ -7,6 +7,8 @@ refresh restriction for this probe only. Neither the website disk nor the
 Engine 2 financial database is authorized. Authorization is still interactive
 on first use, lost cache, interrupted exchange or broker rejection.
 
+Use Render's authenticated internal URL intact. This cache's username equals
+its private hostname; replacing it with default can break authentication.
 Check /health: persistentTokens means encrypted storage is configured outside
 the web process, not that a valid grant exists or that the cache is disk backed.
 With both settings absent it stays false. After a successful recovery, the

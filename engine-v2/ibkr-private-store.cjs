@@ -11,14 +11,15 @@ function command(args){
 }
 function privateStore(url,{connect=net.createConnection}={}){
  // No public host, query, extra path, redirects or uncredentialed URI.
- const m=typeof url==='string'&&/^redis:\/\/default:([^:@/?#\s]+)@(red-[a-z0-9]{12,48}):6379\/?$/.exec(url);
- if(!m)fail('IBKR_VAULT_CONFIG',503);
+ const m=typeof url==='string'&&/^redis:\/\/(default|red-[a-z0-9]{12,48}):([^:@/?#\s]+)@(red-[a-z0-9]{12,48}):6379\/?$/.exec(url);
+ if(!m||(m[1]!=='default'&&m[1]!==m[3]))fail('IBKR_VAULT_CONFIG',503);
+ const [,user,encoded,host]=m;
  let password;
- try{password=decodeURIComponent(m[1]);}catch{fail('IBKR_VAULT_CONFIG',503);}
+ try{password=decodeURIComponent(encoded);}catch{fail('IBKR_VAULT_CONFIG',503);}
  if(!/^[!-~]{16,512}$/.test(password))fail('IBKR_VAULT_CONFIG',503);
  function execute(args){
   return new Promise((resolve,reject)=>{
-   const socket=connect({host:m[2],port:6379});
+   const socket=connect({host,port:6379});
    let phase=0,buf='',done=false;
    const timer=setTimeout(()=>finish(false),5000);
    function finish(ok,value){
@@ -40,7 +41,7 @@ function privateStore(url,{connect=net.createConnection}={}){
     if(phase<2){
      if(body||!(phase===0?line.startsWith('-NOAUTH '):line==='+OK'))return finish(false);
      buf='';phase++;
-     socket.write(command(phase===1?['AUTH','default',password]:args));return;
+     socket.write(command(phase===1?['AUTH',user,password]:args));return;
     }
     if(args[0]!=='GET')return finish(!body&&(line===':1'||line===':0'),line===':1');
     if(line==='$-1')return finish(!body,null);
