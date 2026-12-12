@@ -1,3 +1,19 @@
+## December 12, 2026 — IBKR coverage measured; Engine 2 acceptance blocked
+
+Handbook update required: YES. PR #459 is deployed on the isolated probe.
+The [staging evidence](releases/IBKR_MARKET_DATA_STAGING_ACCEPTANCE.md)
+records all eight verified batches for the December 11 session. Of 518 pinned
+securities, 513 identities, 328 daily histories and 512 minute histories passed
+their respective checks. Collection took 56m 46.659s excluding gaps. This is
+insufficient daily coverage. Volume semantics and separate quote timestamps
+remain unverified. Keep Engine 2 on its existing provider.
+
+After a process restart, sign in again at the probe root. Check the health
+commit and completed session before resuming. A 403 on a saved
+results page does not invalidate earlier completion receipts. Confirm the last
+completed index in Render logs before submitting another batch. Never combine
+receipts across revisions or completed sessions.
+
 ## December 11, 2026 — Bounded IBKR coverage and verifiable receipts
 
 Handbook update required: YES. PR #458 is Live at
