@@ -1,5 +1,47 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
+## December 12, 2026 — Partial coverage after process restart
+
+PR [#459](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/459)
+deployed `26941c0e1934e1a4e666db7501b30b637cc754cf` as
+`dep-dcdvg1lbedkc73aiub0g`, Live December 11 at 13:18:21 UTC.
+[CI run 48790322077](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/48790322077)
+at head `a1e5b406db0200fbb347bcd0de3df3ac1933d930` passed 588 tests plus
+five constrained-memory tests, zero skips or failures. Disposable PostgreSQL
+ran. Local focused tests: 47 passed.
+
+The [sanitized Render completion receipts](ibkr-batches-2026-12-11.json)
+cover three distinct pinned slices for the completed December 11 session.
+Times below are December 12 UTC; quote freshness means LAST age 0–60 seconds
+at observation. These were outside US equity regular hours.
+
+| Batch | Attempted | Identity | Daily pass | Minute pass | Complete quote | Fresh LAST | Requests | Seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 65 | 63 | 48 | 63 | 63 | 7 | 268 | 305.808 |
+| 2 | 65 | 64 | 43 | 64 | 64 | 4 | 268 | 296.110 |
+| 3 | 65 | 65 | 39 | 65 | 65 | 2 | 271 | 301.619 |
+| Partial | 195 | 192 | 130 | 192 | 192 | 13 | 807 | 903.537 |
+
+The 00:21:26.817–00:40:30.318 window spans 1,143.501 seconds including gaps.
+No retries, rate limits or MCP session resets were recorded. This does not
+establish an API ceiling. Renewal counts are cumulative (1, 2, 2). Each receipt
+shows REFRESH_SUCCEEDED and AAPL daily and minute PASS. ES is OBSERVED, which
+does not certify every field or timestamp. Volume units remain unverified.
+Of those attempted, 65 lacked passing daily data and 3 lacked passing minute
+data. The other 323 securities are unmeasured, not failures.
+
+Startup at 11:56:11 UTC and a 403 on the previous results page confirmed loss
+of the prior owner session. Health still reported the same commit, with orders,
+financial writer, token persistence and production provider false. Reauthorize
+interactively and collect batches 4–8 only if the commit, membership and
+completed session still match. Run aggregateBatchReceipts on all eight before
+reporting full coverage. Keep partial evidence separate if the context changes.
+
+Rollback for #459: revert through a PR to the IBKR branch and manually deploy
+only the probe, or restore `a2f6ee075049c1c9f233327254c098115a4adbc1`.
+Check Live SHA, startup, health and private-route protection, then reauthorize.
+The evidence files alone require no deployment.
+
 ## December 11 fixed-version acceptance
 
 PR [#458](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/458)

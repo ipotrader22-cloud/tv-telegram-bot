@@ -1,0 +1,149 @@
+[
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T00:21:26.817Z",
+    "finishedAt": "2026-12-12T00:26:32.625Z",
+    "durationMs": 305808,
+    "renewalCount": 1,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 1,
+      "total": 8,
+      "offset": 0,
+      "size": 65,
+      "membersHash": "89c3fbef4ab506a18962db1ece904266a1caa132fd06926600632c45c83719aa"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 63,
+      "historicalPass": 48,
+      "intradayPass": 63,
+      "quoteComplete": 63,
+      "freshQuotes": 7,
+      "unattempted": 0,
+      "missingHistorical": 17,
+      "missingIntraday": 2
+    },
+    "transport": {
+      "requests": 268,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 115604
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T00:29:05.019Z",
+    "finishedAt": "2026-12-12T00:34:01.129Z",
+    "durationMs": 296110,
+    "renewalCount": 2,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 2,
+      "total": 8,
+      "offset": 65,
+      "size": 65,
+      "membersHash": "087d12c85c1b371d039e2f4789db46d207742b1745a7eb6c1ac2b2fd80067aa2"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 64,
+      "historicalPass": 43,
+      "intradayPass": 64,
+      "quoteComplete": 64,
+      "freshQuotes": 4,
+      "unattempted": 0,
+      "missingHistorical": 22,
+      "missingIntraday": 1
+    },
+    "transport": {
+      "requests": 268,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 76054
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T00:35:28.699Z",
+    "finishedAt": "2026-12-12T00:40:30.318Z",
+    "durationMs": 301619,
+    "renewalCount": 2,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 3,
+      "total": 8,
+      "offset": 130,
+      "size": 65,
+      "membersHash": "d76d95f8012567639725bce9f7c82050d1084ac2299adcd25376a4e0e604450f"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 65,
+      "historicalPass": 39,
+      "intradayPass": 65,
+      "quoteComplete": 65,
+      "freshQuotes": 2,
+      "unattempted": 0,
+      "missingHistorical": 26,
+      "missingIntraday": 0
+    },
+    "transport": {
+      "requests": 271,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 94605
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  }
+]
