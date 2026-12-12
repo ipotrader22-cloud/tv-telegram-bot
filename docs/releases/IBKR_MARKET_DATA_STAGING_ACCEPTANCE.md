@@ -1,5 +1,33 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
+## December 12, 2026 — Live grant recovery after a cold start
+
+[PR #463](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/463)
+deployed `8331accaf2f8c378cfa33fa0d65e361be96a8769` as
+`dep-dcekrr6q1p3s73et5lf0`. [CI run 48980481056](https://github.com/ipotrader22-cloud/tv-telegram-bot/actions/runs/48980481056)
+passed 596 tests plus five constrained-memory tests, zero skips or failures,
+and the disposable Valkey integration. The isolated free cache requires
+internal authentication; the external IP allowlist is empty.
+
+Render application events on December 12 (UTC), same deployment:
+
+| Time | Evidence |
+| --- | --- |
+| 14:14:40 | Original process saved a fresh encrypted grant. |
+| 14:23:39 | Same process claimed and rotated the grant. |
+| 18:52:45 | A different instance claimed the stored grant on startup. |
+| 18:52:46 | The new instance completed rotation before starting its HTTP listener. |
+
+This verifies a successful refresh exchange and encrypted record replacement
+without renewed IBKR consent after a 4h 29m gap between rotations. It does
+not establish continuous uptime, cache durability or a post-restart data read.
+Health returned the exact SHA with storage enabled and orders, financial
+writer and production provider disabled. Anonymous status, results and session
+returned 403/no-store. The prior browser session no longer unlocked controls.
+Use the probe owner secret to resume, then verify a fresh AAPL/ES sample.
+For recovery rollback follow the [staging ADR](../ADR_IBKR_MARKET_DATA_SERVICE.md);
+the evidence-only change requires no deployment.
+
 ## December 12, 2026 — All 518 measured; Engine 2 acceptance blocked
 
 PR [#459](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/459)
