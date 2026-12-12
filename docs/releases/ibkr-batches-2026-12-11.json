@@ -145,5 +145,250 @@
       "aaplComparisons": "OBSERVED",
       "es": "OBSERVED"
     }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T11:59:11.678Z",
+    "finishedAt": "2026-12-12T12:07:35.201Z",
+    "durationMs": 503523,
+    "renewalCount": 1,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 4,
+      "total": 8,
+      "offset": 195,
+      "size": 65,
+      "membersHash": "6f489373c6b12aaa6b79d736a6892d40b28560b4274451c0e8dd0c685688274f"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 64,
+      "historicalPass": 38,
+      "intradayPass": 64,
+      "quoteComplete": 0,
+      "freshQuotes": 0,
+      "unattempted": 0,
+      "missingHistorical": 27,
+      "missingIntraday": 1
+    },
+    "transport": {
+      "requests": 272,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 328899
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T12:07:59.970Z",
+    "finishedAt": "2026-12-12T12:16:22.079Z",
+    "durationMs": 502109,
+    "renewalCount": 2,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 5,
+      "total": 8,
+      "offset": 260,
+      "size": 65,
+      "membersHash": "4308d8e8d72e096be63b232a34db247f49b1fccd0a08e0dfeae9c95c5ce0ae32"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 65,
+      "historicalPass": 39,
+      "intradayPass": 65,
+      "quoteComplete": 0,
+      "freshQuotes": 0,
+      "unattempted": 0,
+      "missingHistorical": 26,
+      "missingIntraday": 0
+    },
+    "transport": {
+      "requests": 271,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 319904
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T12:16:34.797Z",
+    "finishedAt": "2026-12-12T12:24:56.321Z",
+    "durationMs": 501524,
+    "renewalCount": 3,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 6,
+      "total": 8,
+      "offset": 325,
+      "size": 65,
+      "membersHash": "c69e953084092ae9d6a4fcb7d6df33a51b0bc6dcc9ad3d3b52fd146abaad08a6"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 65,
+      "historicalPass": 41,
+      "intradayPass": 64,
+      "quoteComplete": 0,
+      "freshQuotes": 0,
+      "unattempted": 0,
+      "missingHistorical": 24,
+      "missingIntraday": 1
+    },
+    "transport": {
+      "requests": 272,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 324887
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "BLOCKED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T12:25:13.607Z",
+    "finishedAt": "2026-12-12T12:33:33.915Z",
+    "durationMs": 500308,
+    "renewalCount": 3,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 7,
+      "total": 8,
+      "offset": 390,
+      "size": 65,
+      "membersHash": "f2fe3ae8e955092aea63b6efc07d3e79d79750ea502b3d3ff9fc890d6f1d95c7"
+    },
+    "universe": {
+      "requested": 65,
+      "attempted": 65,
+      "identityVerified": 64,
+      "historicalPass": 43,
+      "intradayPass": 64,
+      "quoteComplete": 0,
+      "freshQuotes": 0,
+      "unattempted": 0,
+      "missingHistorical": 22,
+      "missingIntraday": 1
+    },
+    "transport": {
+      "requests": 268,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 331886
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
+  },
+  {
+    "mode": "batch",
+    "status": "MEASURED",
+    "commit": "26941c0e1934e1a4e666db7501b30b637cc754cf",
+    "membershipHash": "8dae345cb02854f73e08a1a01057825af5a04bd0f3d612eff4b123b579a10297",
+    "through": "2026-12-11",
+    "startedAt": "2026-12-12T12:33:53.018Z",
+    "finishedAt": "2026-12-12T12:42:08.676Z",
+    "durationMs": 495658,
+    "renewalCount": 4,
+    "authenticationState": "REFRESH_SUCCEEDED",
+    "persistentTokens": false,
+    "financialWriter": false,
+    "orders": false,
+    "batch": {
+      "index": 8,
+      "total": 8,
+      "offset": 455,
+      "size": 63,
+      "membersHash": "e3fa17a691cd4ec9d60b16d01ad29d33687a82dc95befd046a1ffb4f5f74280a"
+    },
+    "universe": {
+      "requested": 63,
+      "attempted": 63,
+      "identityVerified": 63,
+      "historicalPass": 37,
+      "intradayPass": 63,
+      "quoteComplete": 0,
+      "freshQuotes": 0,
+      "unattempted": 0,
+      "missingHistorical": 26,
+      "missingIntraday": 0
+    },
+    "transport": {
+      "requests": 264,
+      "retries": 0,
+      "rateLimited": 0,
+      "sessionResets": 0,
+      "totalMs": 326754
+    },
+    "gates": {
+      "aaplIdentity": "OBSERVED",
+      "aaplDaily": "PASS",
+      "aaplIntraday": "PASS",
+      "aaplQuote": "OBSERVED",
+      "aaplComparisons": "OBSERVED",
+      "es": "OBSERVED"
+    }
   }
 ]

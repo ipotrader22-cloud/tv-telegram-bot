@@ -1,6 +1,6 @@
 # IBKR Market Data Service 1.0 staging acceptance evidence
 
-## December 12, 2026 — Partial coverage after process restart
+## December 12, 2026 — All 518 measured; Engine 2 acceptance blocked
 
 PR [#459](https://github.com/ipotrader22-cloud/tv-telegram-bot/pull/459)
 deployed `26941c0e1934e1a4e666db7501b30b637cc754cf` as
@@ -11,7 +11,7 @@ five constrained-memory tests, zero skips or failures. Disposable PostgreSQL
 ran. Local focused tests: 47 passed.
 
 The [sanitized Render completion receipts](ibkr-batches-2026-12-11.json)
-cover three distinct pinned slices for the completed December 11 session.
+cover all eight distinct pinned slices for the completed December 11 session.
 Times below are December 12 UTC; quote freshness means LAST age 0–60 seconds
 at observation. These were outside US equity regular hours.
 
@@ -20,27 +20,93 @@ at observation. These were outside US equity regular hours.
 | 1 | 65 | 63 | 48 | 63 | 63 | 7 | 268 | 305.808 |
 | 2 | 65 | 64 | 43 | 64 | 64 | 4 | 268 | 296.110 |
 | 3 | 65 | 65 | 39 | 65 | 65 | 2 | 271 | 301.619 |
-| Partial | 195 | 192 | 130 | 192 | 192 | 13 | 807 | 903.537 |
+| 4 | 65 | 64 | 38 | 64 | 0 | 0 | 272 | 503.523 |
+| 5 | 65 | 65 | 39 | 65 | 0 | 0 | 271 | 502.109 |
+| 6 | 65 | 65 | 41 | 64 | 0 | 0 | 272 | 501.524 |
+| 7 | 65 | 64 | 43 | 64 | 0 | 0 | 268 | 500.308 |
+| 8 | 63 | 63 | 37 | 63 | 0 | 0 | 264 | 495.658 |
+| Total | 518 | 513 | 328 | 512 | 192 | 13 | 2154 | 3406.659 |
 
-The 00:21:26.817–00:40:30.318 window spans 1,143.501 seconds including gaps.
-No retries, rate limits or MCP session resets were recorded. This does not
-establish an API ceiling. Renewal counts are cumulative (1, 2, 2). Each receipt
-shows REFRESH_SUCCEEDED and AAPL daily and minute PASS. ES is OBSERVED, which
-does not certify every field or timestamp. Volume units remain unverified.
-Of those attempted, 65 lacked passing daily data and 3 lacked passing minute
-data. The other 323 securities are unmeasured, not failures.
+From the repository root, verify the saved receipts offline:
+
+```sh
+node -e "console.log(require('./engine-v2/ibkr-coverage-batches.cjs').aggregateBatchReceipts(require('./docs/releases/ibkr-batches-2026-12-11.json')))"
+```
+
+All slices reproduced the ordered 518-member list with no duplicates or
+omissions. The 00:21:26.817–12:42:08.676 window spans 12h 20m 41.859s including
+gaps; active collection took 56m 46.659s including repeated samples. No retries,
+rate-limit responses or MCP session resets were recorded. This does not establish
+an API ceiling. All eight AAPL daily and minute gates passed. The AAPL snapshot
+in batch 6 returned IBKR_TOOL_ERROR; the next two were observed again.
 
 Startup at 11:56:11 UTC and a 403 on the previous results page confirmed loss
 of the prior owner session. Health still reported the same commit, with orders,
-financial writer, token persistence and production provider false. Reauthorize
-interactively and collect batches 4–8 only if the commit, membership and
-completed session still match. Run aggregateBatchReceipts on all eight before
-reporting full coverage. Keep partial evidence separate if the context changes.
+financial writer, token persistence and production provider false. The last
+receipts in the two sessions recorded two and four renewals respectively;
+all eight recorded REFRESH_SUCCEEDED. Restart recovery required interactive
+authorization, not persistent credentials.
 
 Rollback for #459: revert through a PR to the IBKR branch and manually deploy
 only the probe, or restore `a2f6ee075049c1c9f233327254c098115a4adbc1`.
 Check Live SHA, startup, health and private-route protection, then reauthorize.
 The evidence files alone require no deployment.
+
+### Resumed sample and shadow comparison
+
+After interactive authorization the same deployment resumed at batch 4.
+The private report showed AAPL 265598: 210 daily and 390 one-minute bars,
+including 09:30 ET, through December 11 with zero missing. Daily observation
+at 11:59:16.422 UTC was reused in batch 5. After cache expiry the 12:16:36.220
+UTC observation in batch 6 had a different raw hash but the same reported
+coverage and comparison metrics. Do not infer identical raw fields.
+
+Google matched all 210 closes exactly. Maximum absolute relative volume
+difference was 71.1254% (IBKR divided by Google, minus one). IBKR describes
+[historical trade filtering](https://www.interactivebrokers.com/docs/tws-api/doc/md/market-data-limitations);
+this does not prove MCP units, explain that specific gap or justify rescaling.
+Direct Yahoo comparison on Render remained UNAVAILABLE; the report does not
+identify the underlying error. Independently, a local read with the repository
+Google source and Yahoo chart validator matched all 210 dates from February 12
+to December 11. Google had the exact Render source hash. Google vs Yahoo
+maximum close difference was 0.000566 bps, maximum relative volume difference
+6.6542% (Yahoo denominator). This corroborates closes indirectly and is not
+a direct IBKR/Yahoo volume comparison.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Batch 4 IBKR AAPL daily | `700408d90a23bbe53c6f7c135457cf21b8193081ba576bd33d832f5a95914d5f` |
+| Batch 4 IBKR AAPL minute | `35fd2cbee33da041537fe5b73c79b5c1e357b9865b79435d07f5cf1ae6c9207d` |
+| Google series | `e226f72f4a3db43ca56b4c28b1ea803ed7050cbdb2a6888e845e1cfddefca2f0` |
+| Local Yahoo chart | `6d1e186a4eaa34b8bcf5efea7abd9598c426ad41041c3e888835c3985bb29ca9` |
+
+Saturday batches 4–8 showed FROZEN CME ES 515416632 (December 18 expiry)
+with bid, ask and last. Batch 4 returned six rows each for December 14 E2A
+and December 15 E3B. All eight sampled options had valid spreads and Greeks,
+none had validated IV or fresh LAST. Separate spread and Greeks timestamps
+were unverified. AAPL had a frozen LAST without a usable spread. A real-time
+sample from December 11 is documented separately below.
+
+### Failure analysis
+
+190 daily histories and six minute histories did not pass. Five identities
+were unverified. Friday evening ET (1–3) accounted for all 192 complete equity
+quotes and 13 fresh LAST observations. Saturday (4–8) returned 321 FROZEN
+equity quotes and no complete spreads with LAST. Do not extrapolate market-hours
+freshness from this sample. Detailed rows from 1–3 were lost on restart.
+
+In the 323 retained row summaries for batches 4–8, median elapsed time per
+security was 7.476s and nearest-rank p95 was 7.792s. Daily: 198 passed, 121
+failed OHLCV validation, two were incomplete and two failed contract identity.
+Minute: 320 passed, one incomplete, two failed identity. All 198 daily passes
+also passed minute checks and included the opening bar. A validation failure
+does not mean data was absent. Never repair bars by guessing or rescaling.
+
+The minute continuity gate begins at 09:31 ET; check openingPresent separately.
+NVR had only 388 bars: no 09:30 and one missing later minute. HLT lacked one
+daily session; SPCX had 127 of 210. GM and TECH failed unique identity
+verification; the aggregate reason
+does not distinguish zero matches, ambiguity or an invalid identifier.
 
 ## December 11 fixed-version acceptance
 
