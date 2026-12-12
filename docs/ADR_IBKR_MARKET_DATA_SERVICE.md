@@ -96,8 +96,9 @@ Use neither. This cache option is distinct from the durable proposal below.
 **Staging configuration.** One dedicated Oregon [Render Key Value](https://render.com/docs/key-value)
 Free instance, no external access, noeviction, persistence off. Enable internal
 authentication before connecting. In the probe's own Render environment set
-IBKR_RECOVERY_URL to its authenticated internal URL (default user, private
-red- hostname, port 6379) and IBKR_RECOVERY_KEY to an independently generated
+IBKR_RECOVERY_URL to its authenticated internal URL (username must be default
+or exactly the private red- hostname, port 6379). Preserve the supplied username
+for AUTH, with no alternate credential retry. Set IBKR_RECOVERY_KEY to a separately generated
 high-entropy secret (at least 32 random printable characters). Save together;
 deploy only the probe. Never put credentials into chat, source, CI or logs.
 The service checks its Render identity, requires anonymous GET to fail with

@@ -71,6 +71,12 @@ test('wrong key, corrupted envelope and invalid configuration block recovery bef
   assert.throws(()=>privateStore('redis://default:'+randomBytes(24).toString('hex')+'@'+host+':6379'),{code:'IBKR_VAULT_CONFIG'});
  }
 });
+test('private cache usernames must be default or exactly the issued internal hostname',()=>{
+ const host='red-123456789012',secret=randomBytes(32).toString('hex');
+ const connectAs=user=>privateStore('redis://'+user+':'+secret+'@'+host+':6379');
+ for(const user of [host,'default'])assert.ok(connectAs(user));
+ for(const user of ['red-123456789013','admin','',host+'.example'])assert.throws(()=>connectAs(user),{code:'IBKR_VAULT_CONFIG'});
+});
 test('disconnect wins over an in-flight refresh and reports an unconfirmed erase',async()=>{
  const {make,store}=fixture();let done,started;
  const barrier=new Promise(r=>{started=r;});

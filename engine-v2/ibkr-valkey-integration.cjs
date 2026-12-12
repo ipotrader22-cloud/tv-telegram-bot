@@ -24,9 +24,12 @@ async function run(){
   }
   assert.equal(cli('PING'),'PONG');
   const password=randomBytes(32).toString('hex'),key=randomBytes(32);
-  const store=privateStore('redis://default:'+password+'@red-000000000000:6379',{connect});
+  const host='red-000000000000',namedPassword=randomBytes(32).toString('hex');
+  const store=privateStore('redis://'+host+':'+namedPassword+'@'+host+':6379',{connect});
   await assert.rejects(store.read(),{code:'IBKR_VAULT_UNAVAILABLE'});
+  assert.equal(cli('ACL','SETUSER',host,'on','>'+namedPassword,'~vixale:probe:*','+get','+set','+del','+eval'),'OK');
   assert.equal(cli('CONFIG','SET','requirepass',password),'OK');
+  assert.equal(await privateStore('redis://default:'+password+'@'+host+':6379',{connect}).read(),null);
   const grant={access:'mock-access',refresh:'mock-refresh',client:'mock-client',expiresIn:600};
   let calls=0;
   const make=()=>createTokenManager({vault:createVault({store,key}),renew:async credential=>{
