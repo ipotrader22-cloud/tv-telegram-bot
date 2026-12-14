@@ -207,6 +207,66 @@ function rssItem(title,published,publisher='Yahoo Finance'){
  '<guid isPermaLink="false">demo</guid><pubDate>'+published+'</pubDate>'+
  '<source url="https://finance.yahoo.com">'+publisher+'</source></item>';
 }
+test('exchange-qualified Finance titles require the exact ticker and exchange',async()=>{
+ const html=companyPage('DIS: NYSE','Walt Disney Co',[
+  card('Walt Disney announces an investor event','30 minutes ago','https://example.com/event','Example')]);
+ assert.equal(news.companyName(html,'DIS','NYSE'),'Walt Disney');
+ assert.equal(news.companyName(html,'DIS','NASDAQ'),null);
+ assert.equal(news.companyName(html,'DISA','NYSE'),null);
+ assert.equal(news.companyName(html,'DIS'),null);
+ assert.equal(news.companyName(companyPage('PG:NYSE','Procter &amp; Gamble Co',[]),'PG','NYSE'),'Procter & Gamble');
+ assert.equal(news.companyName(companyPage('FER: NASDAQ','Ferrovial NV',[]),'FER','NASDAQ'),'Ferrovial');
+ assert.equal(news.companyName(companyPage('DIS','Walt Disney Co',[]),'DIS','NYSE'),'Walt Disney');
+ const items=await news.collectWithFallback({ticker:'DIS',exchange:'NYSE',now,sessionDate:'2026-11-11',
+  fetcher:async url=>{assert.match(url,/finance\/quote\/DIS%3ANYSE/);return new Response(html)}});
+ assert.equal(items[0].news_provider,'GOOGLE_FINANCE');
+ assert.equal(items[0].news_is_older,false);
+});
+test('ordinary words, publisher suffixes and price pages cannot masquerade as company news',()=>{
+ assert.equal(news.relevant('New shopping app launches','APP','AppLovin'),false);
+ assert.equal(news.relevant('APP announces an update','APP','AppLovin'),true);
+ assert.equal(news.relevant('Applovin launches a product','APP','AppLovin'),true);
+ const pub='Wed, 11 Nov 2026 18:15:00 GMT';
+ const xml='<rss>'+rssItem('New technology arrives - FOX Business',pub,'FOX Business')+
+  rssItem('FOX Stock Price Today: $62.40 - Yahoo Finance',pub)+
+  rssItem('FOX Stock Chart &amp; Technical Analysis - Yahoo Finance',pub)+'</rss>';
+ assert.deepEqual(news.googleNewsRecords(xml,{ticker:'FOX',company:'Fox Corp',sessionDate:'2026-11-11',now}),[]);
+});
+test('verified identity survives missing Finance cards and the fallback reuses one quote page',async()=>{
+ const seen=[];
+ const items=await news.collectWithFallback({ticker:'META',exchange:'NASDAQ',now,sessionDate:'2026-11-11',
+  fetcher:async url=>{
+   seen.push(url);
+   if(url.includes('/finance/'))return new Response('<title>Meta Platforms Inc (META: NASDAQ) Stock Price &amp; News - Google Finance</title>');
+   assert.equal(new URL(url).searchParams.get('q'),'"Meta Platforms" META stock');
+   return new Response('<rss>'+rssItem('Meta Platforms reports an update','Wed, 11 Nov 2026 18:15:00 GMT')+'</rss>');
+  }});
+ assert.equal(seen.length,2);
+ assert.equal(items[0].news_provider,'GOOGLE_NEWS_RSS');
+});
+test('wrong listing and verification pages are unavailable, never empty news or arbitrary RSS',async()=>{
+ for(const html of [companyPage('AIZ: NASDAQ','Assurant Inc',[]),'<title>Verifying...</title>']){
+  let calls=0,at=now.getTime();
+  const decorate=news.createCompanyNewsReader({clock:()=>new Date(at),fetcher:async(url,opts)=>{
+   assert.equal(opts.redirect,'error');calls++;
+   return new Response(calls===1?html:page([card('AIZ releases results','5 minutes ago','https://example.com/article')]));
+  }});
+  const read=async()=> (await decorate({available:true,data:feed()})).data.active_portfolio[0];
+  assert.equal((await read()).company_news_status,'UNAVAILABLE');
+  assert.equal(calls,1);
+  at+=news.RETRY_MS+1;
+  assert.equal((await read()).company_news_status,'READY');
+  assert.equal(calls,2);
+ }
+});
+test('distinguish empty verified results from unavailable RSS and keep earlier Finance articles',async()=>{
+ const load=(cards,rss)=>news.collectWithFallback({ticker:'AIZ',exchange:'NYSE',now,sessionDate:'2026-11-11',
+  fetcher:async url=>url.includes('/finance/')?new Response(page(cards)):rss});
+ assert.deepEqual(await load([],new Response('<rss></rss>')),[]);
+ await assert.rejects(load([],new Response('',{status:503})),/GOOGLE_NEWS_HTTP_FAILED/);
+ const older=await load([card('AIZ issues guidance','2 days ago','https://example.com/old')],new Response('',{status:503}));
+ assert.equal(older[0].news_is_older,true);
+});
 test('Google Finance News stories can appear after 40k of related-stock markup',()=>{
  const url='https://www.zacks.com/stock/news/3027749/hst-vs-psa-which-stock-is-the-better-value-option?cid=CS-SYND-FT-fundamental_analysis|yseop_template_3';
  const html=companyPage('PSA','Public Storage',[card('HST vs. PSA: Which Stock Is the Better Value Option?','3 hours ago',url,'Zacks')],' '.repeat(55000));

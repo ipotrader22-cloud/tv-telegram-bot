@@ -1,3 +1,26 @@
+## December 14, 2026 — Active Portfolio company news
+
+Handbook update required: YES. The Google Finance quote page can identify
+the listing as `(DIS: NYSE)` or `(DIS)`. The previous reader rejected the
+exchange-qualified format, which reproduced the empty Research Notes.
+Both Google Finance cards and Google News RSS depend on that identity.
+
+The display reader accepts both formats, requiring an exact ticker and a
+matching exchange whenever present. It reuses that single verified page for
+the RSS fallback. Ticker-only relevance requires uppercase symbols so ordinary
+words such as "app" cannot qualify. Exclude publisher suffixes and generic
+price/chart pages when checking Google News. Keep dated earlier items clearly
+labelled. An upstream or identity failure without usable stories reports
+UNAVAILABLE and becomes eligible for retry after five minutes. A successful
+empty search reports NO_VERIFIED_NEWS. Never follow verification redirects.
+
+Use `node --test tests/test_swing_company_news.js` and the Swing Source Rollout
+workflow to check authenticated EN/RU HTML and API, refresh behavior and
+unchanged frozen notes. Production readback requires a signed-in session.
+This is a website overlay only. No price, decision, IBKR, writer or workbook
+behavior changes. Roll back through a narrow website revert PR outside live
+signal hours. No data rollback.
+
 ## November 30, 2026 — Private watchdog Telegram setup
 
 Handbook update required: YES. The local watchdog's original hidden-console

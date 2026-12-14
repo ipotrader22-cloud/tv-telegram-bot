@@ -79,6 +79,18 @@ const fixture = process.env.SWING_QA_INPUT ? JSON.parse(fs.readFileSync(process.
 rows['Public Feed'] = fixture.feed;
 rows['Equity History'] = fixture.history;
 const expected = swing.parsePublicFeed(fixture.feed);
+// Exercise both the authenticated page and its refresh API with a deterministic
+// exchange-qualified Google Finance title. Keep external QA inputs independent.
+const realFetch = global.fetch;
+if (!process.env.SWING_QA_INPUT) global.fetch = async (url,options) => {
+ if (String(url).startsWith('https://www.google.com/finance/quote/FCX%3ANYSE?')) {
+  return new Response('<title>Freeport-McMoRan Inc (FCX: NYSE) Stock Price &amp; News - Google Finance</title>'+
+   '<div>News stories</div><div class="LIT7If"><div class="WrUjhf">Fixture Wire</div>'+
+   '<div class="JQ8Czd">1 hour ago</div><a href="https://example.com/fcx">'+
+   '<div class="TQWIEd">FCX shareholder update</div></a></div><div class="VfPpkd">More</div>');
+ }
+ return realFetch(url,options);
+};
 const command = require('../package.json').scripts.start;
 for (const [, preload] of command.matchAll(/-r\s+(\S+)/g)) require(path.resolve(root, preload));
 require('../app');
@@ -110,6 +122,14 @@ async function request(url,host,cookie='',body) {
     assert.doesNotThrow(()=>new vm.Script(match[2]), host+' '+role+' rendered inline script syntax');
    }
    const payload=JSON.parse(api.body);
+   if (!process.env.SWING_QA_INPUT && mode==='ENGINE2') {
+    const item=payload.active_portfolio.find(p=>p.ticker==='FCX');
+    assert.equal(item.company_news_status,'READY');
+    assert.equal(item.company_news[0].headline,'FCX shareholder update');
+    assert.equal(item.brief_note,expected.active_portfolio.find(p=>p.ticker==='FCX').brief_note);
+    assert.match(page.body,/FCX shareholder update/);
+    assert.match(page.body,/https:\/\/example\.com\/fcx/);
+   }
    assert.equal(payload.snapshot_date,expected.snapshot_date);
    assert.equal(payload.active_count,expected.active_count);
    assert.equal(payload.equity_history_stale,false);
@@ -129,4 +149,4 @@ async function request(url,host,cookie='',body) {
  }
  assert.ok(swingReads>=2);
  console.log('Full startup Swing HTTP checks passed; snapshot '+expected.snapshot_date);
-})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}Module._load=originalLoad});
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{global.fetch=realFetch;if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}Module._load=originalLoad});
