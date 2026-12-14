@@ -11,6 +11,7 @@ global.fetch=(...args)=>brokerFetch(...args);
 const {handler,validateToken,tokenScopeProfile}=require('./ibkr-auth-discovery.cjs');
 global.fetch=initialFetch;
 test('token response cannot expand mcp.read or omit expiry',()=>{
+ for(const refresh_token of [null,'',12])assert.throws(()=>validateToken({access_token:'x',token_type:'bearer',expires_in:600,refresh_token}));
  assert.throws(()=>validateToken({access_token:'x',token_type:'bearer',scope:'mcp.write',expires_in:3600}));
  assert.throws(()=>validateToken({access_token:'x',token_type:'bearer',scope:'mcp.read'}));
  assert.equal(validateToken({access_token:'x',token_type:'bearer',scope:'mcp.read',expires_in:3600}).expiresIn,3600);
@@ -48,12 +49,52 @@ test('real HTTP OAuth/CSRF/session controls and credential-safe errors',async()=
  brokerFetch=global.fetch;
  try{
   const health=await nativeFetch(base+'/health');assert.equal(health.headers.get('cache-control'),'no-store');assert.equal((await health.json()).financialWriter,false);
-  for(const path of ['/status','/results','/session'])assert.equal((await nativeFetch(base+path)).status,403);
+  for(const path of ['/status','/results','/session','/quotes','/quotes.json'])assert.equal((await nativeFetch(base+path)).status,403);
   const root=await nativeFetch(base+'/');const csrfCookie=root.headers.get('set-cookie').split(';')[0],csrf=csrfCookie.split('=')[1];await root.text();
   const post=(path,body,cookies=csrfCookie,requestOrigin=origin)=>nativeFetch(base+path,{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:requestOrigin,cookie:cookies},body:new URLSearchParams(body)});
   assert.equal((await post('/authorize',{secret:process.env.IBKR_PROBE_OWNER_SECRET,csrf},csrfCookie,'https://attacker.invalid')).status,403);
   assert.equal((await post('/authorize',{secret:process.env.IBKR_PROBE_OWNER_SECRET,csrf:'bad'})).status,403);
   assert.equal((await post('/authorize',{secret:'incorrect',csrf})).status,403);assert.equal(brokerCalls.length,0);
+  assert.equal((await post('/unlock',{secret:'incorrect',csrf})).status,403);
+  assert.equal((await post('/unlock',{secret:process.env.IBKR_PROBE_OWNER_SECRET,csrf:'bad'})).status,403);
+  assert.equal((await post('/collect/quotes',{csrf})).status,403);
+  const unlock=await post('/unlock',{secret:process.env.IBKR_PROBE_OWNER_SECRET,csrf});
+  assert.equal(unlock.status,303);
+  const unlocked=csrfCookie+'; '+unlock.headers.get('set-cookie').split(';')[0];
+  assert.equal((await post('/collect/quotes',{csrf:'bad'},unlocked)).status,403);
+  const empty=await nativeFetch(base+'/quotes.json',{headers:{cookie:unlocked}});
+  assert.equal(empty.headers.get('cache-control'),'no-store');assert.equal((await empty.json()).status,'NOT_RUN');
+  assert.equal(brokerCalls.length,0);
+  // The authenticated fallback path must be usable with no IBKR grant. Serve
+  // one completed 09:59 bar and one forming bar with no external requests.
+  Date.now=()=>Date.parse('2026-12-14T15:00:15Z');
+  const chartCalls=[];
+  brokerFetch=async(url,opts)=>{
+   chartCalls.push(new URL(url).hostname);
+   assert.equal(opts.redirect,'error');
+   if(url.endsWith('/v2/model/snapshot'))return Response.json({
+    epoch:'2026-10-19',snapshot_date:'2026-12-14',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',
+    active_count:1,active_portfolio:[{ticker:'AAPL'}],candidates:[]
+   });
+   if(!url.startsWith('https://www.google.com/finance/'))throw Error('Unexpected test endpoint');
+   const series=[['AAPL','NASDAQ'],null,null,[[null,null,[
+    [100,101,102,99,'2026-12-14T14:59:00Z',3],[102,103,104,101,'2026-12-14T15:00:00Z',1]
+   ]]],null,null,null,null,60];
+   return Response.json([['wrb.fr','c2u4wc',JSON.stringify([[series]])]]);
+  };
+  const quoteRequest=await post('/collect/quotes',{csrf},unlocked);
+  assert.equal(quoteRequest.status,303);assert.equal(quoteRequest.headers.get('location'),'/quotes');
+  let basket;
+  for(let i=0;i<10;i++){
+   basket=await (await nativeFetch(base+'/quotes.json',{headers:{cookie:unlocked}})).json();
+   if(basket.status!=='RUNNING')break;
+   await new Promise(setImmediate);
+  }
+  assert.deepEqual(chartCalls,['vixale-engine-v2-shadow-observer.onrender.com','www.google.com']);
+  assert.equal(basket.status,'INDICATIVE');assert.equal(basket.google,1);
+  assert.equal(basket.rows[0].price,101);assert.equal(basket.rows[0].reason,'AUTH_REQUIRED');
+  assert.equal(basket.rows[0].realTime,false);
+  Date.now=nativeNow;brokerFetch=global.fetch;
   const auth=await post('/authorize',{secret:process.env.IBKR_PROBE_OWNER_SECRET,csrf});const body=await auth.text();const pendingCookie=auth.headers.get('set-cookie').split(';')[0];
   const link=body.match(/href="([^"]+)"/)[1].replaceAll('&amp;','&'),u=new URL(link);assert.equal(u.searchParams.get('scope'),'mcp.read');assert.equal(u.searchParams.get('code_challenge_method'),'S256');
   let state=u.searchParams.get('state');
@@ -86,6 +127,7 @@ test('real HTTP OAuth/CSRF/session controls and credential-safe errors',async()=
   const monitorText=await monitor.text();assert.match(monitorText,/Successful renewals since startup: 1/);
   assert.doesNotMatch(monitorText,/synthetic|access_token|refresh_token/);
   const beforeResume=brokerCalls.length,previous=cookies;
+  assert.equal((await post('/collect/quotes',{csrf},cookies)).status,409);
   // Expire only the browser clock; the manager's injected clock stays live.
   Date.now=()=>nativeNow()+7201000;
   assert.equal((await nativeFetch(base+'/session',{headers:{cookie:previous}})).status,403);

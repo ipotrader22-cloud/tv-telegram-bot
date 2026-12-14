@@ -16,7 +16,7 @@ function decrypt(key,bytes){
  return Buffer.concat([cipher.update(bytes.subarray(12,-16)),cipher.final()]);
 }
 function valid(s){return typeof s==='string'&&s.length>0&&s.length<=16384;}
-function createVault({store,key,audit=()=>{}}){
+function createVault({store,key,audit=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  if(!Buffer.isBuffer(key)||key.length!==32)fail('IBKR_VAULT_CONFIG',503);
  function seal({client,refresh}){
   if(!valid(client)||!valid(refresh)||client.length>2048)invalid();
@@ -47,21 +47,56 @@ function createVault({store,key,audit=()=>{}}){
   tail=action.catch(()=>{});
   return action;
  }
+ async function read(){
+  for(let attempt=0;;attempt++){
+   try{return await store.read();}
+   catch(e){
+    if(e?.code!=='IBKR_VAULT_UNAVAILABLE'||attempt>=2)throw e;
+    audit('READ_RETRY');await wait(250*2**attempt);
+   }
+  }
+ }
  async function swap(from,to){
-  if(!await store.swap(from,to))fail('IBKR_VAULT_CHANGED',409);
+  // Keep the exact ticket/ciphertext across attempts. Only retry a cache
+  // mutation after reading back the original expected value. This never
+  // invokes the token endpoint, including after a lost commit acknowledgement.
+  for(let attempt=0;;attempt++){
+   try{
+    if(!await store.swap(from,to))fail('IBKR_VAULT_CHANGED',409);
+    break;
+   }catch(e){
+    if(e?.code!=='IBKR_VAULT_UNAVAILABLE'||!from||!to)throw e;
+    const actual=await read();
+    if(actual===to){audit('WRITE_CONFIRMED');break;}
+    if(actual!==from)fail('IBKR_VAULT_CHANGED',409);
+    if(attempt>=2)throw e;
+    audit('WRITE_RETRY');await wait(250*2**attempt);
+   }
+  }
   reference=to;
  }
  return {
   save:grant=>serial(async()=>{
-   const current=await store.read();
+   const current=await read();
    // A new interactive consent may replace a stranded claim, never a
    // different usable grant. A key mismatch requires deliberate reset.
    if(current&&!current.startsWith('claimed.')&&current!==reference)fail('IBKR_VAULT_CHANGED',409);
    await swap(current,seal(grant));audit('SAVED');
   }),
   claim:startup=>serial(async()=>{
-   const record=startup?await store.read():reference;
-   if(startup&&(!record||record.startsWith('claimed.')))return null;
+   let record=startup?await read():reference;
+   // A rolling deploy can overlap a healthy refresh on the prior instance.
+   // Wait only for a *new ciphertext*. A ticket is never a reusable grant.
+   if(startup&&record?.startsWith('claimed.')){
+    const initial=record;
+    for(const delay of [500,1000,2000]){
+     await wait(delay);record=await read();
+     if(record!==initial)break;
+    }
+   }
+   if(startup&&(!record||record.startsWith('claimed.'))){
+    audit(record?'UNFINISHED_CLAIM':'EMPTY');return null;
+   }
    if(!record)fail('IBKR_VAULT_CHANGED',409);
    const grant=open(record),ticket='claimed.'+randomBytes(32).toString('hex');
    await swap(record,ticket);audit('CLAIMED');

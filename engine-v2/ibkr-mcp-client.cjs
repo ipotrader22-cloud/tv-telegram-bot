@@ -167,7 +167,12 @@ function createMcpClient({getToken,onUnauthorized=()=>{},fetchFn=fetch,timeoutMs
    let response;const started=Date.now();lastRequest=started;metrics.requests++;
    try{
     response=await fetchFn(ENDPOINT,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify({jsonrpc:'2.0',...(notify?{}:{id}),method,params})});
-    if(response.status===401){await response.body?.cancel();reset();await onUnauthorized();fail('IBKR_AUTH_REQUIRED',401);}
+    if(response.status===401){
+     await response.body?.cancel().catch(()=>{});
+     reset();
+     try{await onUnauthorized(token);}catch{fail('IBKR_AUTH_REQUIRED',401);}
+     fail('IBKR_AUTH_REQUIRED',401);
+    }
     if(response.status===404&&sessionId){reset();fail('IBKR_SESSION_EXPIRED',409);}
     if(response.status===429){metrics.rateLimited++;}
     if(response.status===429||response.status>=500){

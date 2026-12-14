@@ -22,9 +22,11 @@ let pending=null, session=null, busy=false, disconnectEpoch=0;
 const fail=(code,status=400)=>new DataError(code,status);
 const vault=require('./ibkr-refresh-vault.cjs').configuredVault(process.env);
 const storageNotice=vault?'Encrypted refresh recovery enabled. Loss of the private cache or revoked consent requires authorization again.':'Credentials remain in memory; restart requires IBKR authorization again.';
-const tokens=createTokenManager({vault,renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
-const marketClient=createMcpClient({getToken:()=>tokens.getToken(),onUnauthorized:()=>{collector.clear();return tokens.reject();}});
+const tokens=createTokenManager({vault,audit:event=>console.warn('IBKR_RENEWAL',JSON.stringify(event)),
+ renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
+const marketClient=createMcpClient({getToken:()=>tokens.getToken(),onUnauthorized:presented=>{collector.clear();return tokens.reject(presented);}});
 const collector=createCollector({client:marketClient,compareSources:createShadowComparison()});
+const equityQuotes=require('./ibkr-equity-quotes.cjs').createEquityQuotes({collector,tokens});
 let shadowSchedule;
 let authWindow=0,authAttempts=0;
 async function request(url,options={}){
@@ -33,7 +35,14 @@ async function request(url,options={}){
 }
 async function jsonRequest(url,options={}){
  const r=await request(url,options);
- if(!r.ok){await r.body?.cancel();throw fail('IBKR_HTTP_'+r.status,502);}
+ if(!r.ok){
+  if(url===issuer+'/oauth2/api/v1/token'&&[400,401].includes(r.status)){
+   let code;
+   try{const text=await r.text();if(text.length<=262144)code=JSON.parse(text)?.error;}catch{}
+   if(['invalid_grant','invalid_client','invalid_scope'].includes(code))throw fail('IBKR_OAUTH_'+code.toUpperCase(),502);
+  }else await r.body?.cancel();
+  throw fail('IBKR_HTTP_'+r.status,502);
+ }
  const text=await r.text();if(text.length>262144)throw fail('IBKR_RESPONSE_TOO_LARGE',502);
  try{return JSON.parse(text);}catch{throw fail('IBKR_JSON_INVALID',502);}
 }
@@ -64,7 +73,8 @@ function tokenScopeProfile(value){
   oversized:typeof value==='string'&&value.length>4096};
 }
 function validateToken(t){
- if(typeof t.access_token!=='string'||!t.access_token||String(t.token_type).toLowerCase()!=='bearer')throw fail('INVALID_TOKEN_RESPONSE',502);
+ if(!t||typeof t.access_token!=='string'||!t.access_token||String(t.token_type).toLowerCase()!=='bearer')throw fail('INVALID_TOKEN_RESPONSE',502);
+ if(t.refresh_token!==undefined&&(typeof t.refresh_token!=='string'||!t.refresh_token))throw fail('INVALID_TOKEN_RESPONSE',502);
  if(t.scope!==undefined&&t.scope!==scope)throw fail('UNEXPECTED_TOKEN_SCOPE',502);
  if(!Number.isFinite(t.expires_in)||t.expires_in<=60||t.expires_in>86400)throw fail('INVALID_TOKEN_EXPIRY',502);
  return {access:t.access_token,refresh:typeof t.refresh_token==='string'?t.refresh_token:null,expiresIn:Number.isFinite(t.expires_in)?t.expires_in:null};
@@ -93,6 +103,7 @@ function sessionMonitor(res){
   !renewable?'Automatic renewal unavailable.':watching?'Automatic renewal is enabled. This page checks local status every minute.':'Browser session ending. Reopen controls with the probe owner secret.';
  return html(res,'<h2>Session monitor</h2><p>'+message+'</p>'+
   '<p>Last authorization state: '+escapeHtml(auth.state)+'. Successful renewals since startup: '+auth.renewals+'.</p>'+
+  (auth.renewalFailure?'<p>Renewal stopped during '+escapeHtml(auth.renewalFailure.phase)+' ('+escapeHtml(auth.renewalFailure.reason)+'). Reconnect from the controls.</p>':'')+
   '<p>Current access expires: '+(auth.expiresAt||'unavailable')+'<br>Browser access ends: '+new Date(session.expires).toISOString()+'</p>'+
   '<p>The monitor does not extend browser access or contact IBKR. '+storageNotice+'</p>'+
   '<a href="/">Return to controls</a>');
@@ -118,15 +129,17 @@ async function handler(req,res){
   if(!enabled())return output(res,503,{error:'OWNER_SECRET_NOT_CONFIGURED'});
   if(req.method==='GET'&&(path==='/'||path==='/authorize')){
    const csrf=random();setCookie(res,'__Host-vixale_csrf',csrf,600);
-   if(authorized(req)&&tokens.status().expiresAt)return html(res,'<p>Read-only market-data staging. '+storageNotice+'</p><p><a href="/session">Monitor automatic renewal</a></p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+'<p>Measure the full universe in eight short batches. Each batch has a separate completion receipt. Completed batches can be verified after a restart; authorization must be renewed separately. Run all eight on the same deployed version and completed trading session.</p>'+Array.from({length:BATCH_COUNT},(_,i)=>control(csrf,'/collect/batch/'+(i+1),'Measure batch '+(i+1)+' of '+BATCH_COUNT+' ('+coverageBatch(i+1).metadata.size+' securities)')).join('')+control(csrf,'/collect/universe','Measure all 518 in one long run')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Disconnect and clear authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
-   return html(res,'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><p>'+storageNotice+'</p><p>Resume the existing read-only connection if available. Otherwise continue to IBKR to authorize access.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Resume or connect IBKR read-only</button></form>');
+   const quotes=authorized(req)?control(csrf,'/collect/quotes','Check internal portfolio quotes')+'<p><a href="/quotes">Portfolio quote results</a></p>':'';
+   if(authorized(req)&&tokens.status().expiresAt)return html(res,quotes+'<p>Read-only market-data staging. '+storageNotice+'</p><p><a href="/session">Monitor automatic renewal</a></p>'+control(csrf,'/collect/smoke','Run AAPL and ES acceptance sample')+'<p>Measure the full universe in eight short batches. Each batch has a separate completion receipt. Completed batches can be verified after a restart; authorization must be renewed separately. Run all eight on the same deployed version and completed trading session.</p>'+Array.from({length:BATCH_COUNT},(_,i)=>control(csrf,'/collect/batch/'+(i+1),'Measure batch '+(i+1)+' of '+BATCH_COUNT+' ('+coverageBatch(i+1).metadata.size+' securities)')).join('')+control(csrf,'/collect/universe','Measure all 518 in one long run')+control(csrf,'/refresh','Verify token renewal')+control(csrf,'/disconnect','Disconnect and clear authorization')+'<p><a href="/results">View results</a> · <a href="/status">JSON status</a></p>');
+   return html(res,quotes+'<p>Enter the separate probe owner secret configured in Render. Never enter your IBKR password here.</p><p>'+storageNotice+'</p><p>Resume the existing read-only connection if available. Otherwise continue to IBKR to authorize access.</p><form method="post" action="/authorize"><input type="hidden" name="csrf" value="'+csrf+'"><label>Probe owner secret <input type="password" name="secret" required autocomplete="off"></label><button>Resume or connect IBKR read-only</button><button formaction="/unlock">Unlock quote checks without connecting</button></form>');
   }
-  if(req.method==='POST'&&path==='/authorize'){
+  if(req.method==='POST'&&(path==='/authorize'||path==='/unlock')){
    console.info('IBKR authorization form received');
    const f=await form(req);verifyForm(req,f);
    if(Date.now()-authWindow>600000){authWindow=Date.now();authAttempts=0;}
    if(++authAttempts>10)throw fail('AUTHORIZATION_RATE_LIMIT',429);
    if(!equal(f.get('secret'),owner))throw fail('FORBIDDEN',403);
+   if(path==='/unlock')return grantOwnerSession(res);
    if(busy)throw fail('BUSY',409);busy=true;
    const epoch=disconnectEpoch;
    try{
@@ -145,7 +158,7 @@ async function handler(req,res){
      }
     }
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
-    if(collector.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
+    if(collector.running()||equityQuotes.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
     const client=await register(),state=random(),verifier=random(),browser=random();
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
     pending={client,state,verifier,browser,expires:Date.now()+600000};
@@ -168,11 +181,27 @@ async function handler(req,res){
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
     await tokens.accept({...t,client:p.client});
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
-    marketClient.reset();collector.clear();
+    marketClient.reset();collector.clear();equityQuotes.clear();
     return grantOwnerSession(res);
    }finally{busy=false;}
   }
   if(!authorized(req))throw fail('FORBIDDEN',403);
+  if(req.method==='GET'&&path==='/quotes.json')return output(res,200,equityQuotes.status());
+  if(req.method==='GET'&&path==='/quotes'){
+   if(equityQuotes.running())res.setHeader('Refresh','10; url=/quotes');
+   return html(res,'<a href="/">Controls</a> · <a href="/quotes.json">JSON</a>'+
+    '<h2>Internal portfolio quotes</h2><p>Read-only snapshot. Google minute closes are indicative. Outside trading hours only the last completed session is shown.</p>'+
+    '<pre>'+escapeHtml(JSON.stringify(equityQuotes.status(),null,2))+'</pre>');
+  }
+  if(req.method==='POST'&&path==='/collect/quotes'){
+   verifyForm(req,await form(req));
+   if(!authorized(req))throw fail('FORBIDDEN',403);
+   if(busy||collector.running()||equityQuotes.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
+   equityQuotes.run().then(({ibkr,google,missing,status})=>{
+    console.info('IBKR_INTERNAL_QUOTES',JSON.stringify({ibkr,google,missing,status}));
+   }).catch(()=>console.warn('IBKR_INTERNAL_QUOTES_BLOCKED'));
+   res.writeHead(303,{Location:'/quotes'});return res.end();
+  }
   if(req.method==='GET'&&path==='/session')return sessionMonitor(res);
   if(req.method==='GET'&&path==='/status')return output(res,200,{authorized:true,requestedScope:scope,authentication:tokens.status(),marketData:collector.status(),persistentTokens:!!vault,orders:false});
   if(req.method==='GET'&&path==='/results'){
@@ -183,12 +212,12 @@ async function handler(req,res){
   const batchRoute=/^\/collect\/batch\/([1-8])$/.exec(path);
   if(req.method==='POST'&&(['/collect/smoke','/collect/universe'].includes(path)||batchRoute)){
    const f=await form(req);verifyForm(req,f);await tokens.getToken();
-   if(collector.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
+   if(collector.running()||equityQuotes.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
    observeCollection(collector.start(batchRoute?'batch':path.endsWith('universe')?'universe':'smoke',batchRoute?{batchIndex:Number(batchRoute[1])}:{}),{report:()=>collector.status(),authentication:()=>tokens.status(),emit:(kind,receipt)=>console.info({progress:'IBKR_MARKET_DATA_PROGRESS',complete:'IBKR_MARKET_DATA_RECEIPT',failed:'IBKR_COLLECTION_FAILED'}[kind],JSON.stringify(receipt))}).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){
-   const f=await form(req);verifyForm(req,f);disconnectEpoch++;pending=null;shadowSchedule?.cancel();collector.clear();marketClient.reset();await tokens.disconnect();session=null;
+   const f=await form(req);verifyForm(req,f);disconnectEpoch++;pending=null;shadowSchedule?.cancel();collector.clear();equityQuotes.clear();marketClient.reset();await tokens.disconnect();session=null;
    setCookie(res,'__Host-vixale_session','',0);res.writeHead(303,{Location:'/'});return res.end();
   }
   if(req.method==='POST'&&path==='/refresh'){
@@ -203,7 +232,7 @@ if(require.main===module){
  const server=http.createServer(handler);server.requestTimeout=30000;
  process.once('SIGTERM',()=>{
   if(collector.running())console.info('IBKR_MARKET_DATA_INTERRUPTED',JSON.stringify(collectionReceipt(collector.status(),tokens.status())));
-  shadowSchedule?.cancel();collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();
+  shadowSchedule?.cancel();collector.clear();equityQuotes.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();
  });
  async function start(){
   if(vault){
