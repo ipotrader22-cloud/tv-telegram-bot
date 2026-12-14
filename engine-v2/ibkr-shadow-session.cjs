@@ -39,7 +39,7 @@ function targets(feed,review){
  return {held,tickers:[...new Set([...held,...references.keys()])],references};
 }
 async function json(url,fetchFn){
- const r=await fetchFn(url,{redirect:'error',signal:AbortSignal.timeout(12000)});
+ const r=await fetchFn(url,{redirect:'error',signal:AbortSignal.timeout(url===OBSERVER?75000:12000)});
  if(!r.ok){await r.body?.cancel();throw Error('UPSTREAM');}
  const text=await r.text();
  if(text.length>2000000)throw Error('SIZE');

@@ -3,6 +3,7 @@
 const {setTimeout:sleep}=require('node:timers/promises');
 const {plan}=require('./ibkr-shadow-schedule.cjs');
 const url='https://vixale-ibkr-auth-probe.onrender.com/health';
+const observer='https://vixale-engine-v2-shadow-observer.onrender.com/health';
 const minute=60000;
 const windows={
  history:[plan[0].start-7*minute,plan[8].start-8*minute],
@@ -15,6 +16,13 @@ async function verify(revision,fetchFn=fetch){
  return h.commit===revision&&h.ok===true&&h.mode==='read-only-market-data-staging'&&
   h.ownerConfigured===true&&h.persistentTokens===true&&h.orders===false&&
   h.financialWriter===false&&h.productionProvider===false;
+}
+async function observerReady(fetchFn){
+ const r=await fetchFn(observer,{redirect:'error',signal:AbortSignal.timeout(90000),cache:'no-store'});
+ if(!r.ok){await r.body?.cancel();return false;}
+ const h=await r.json();
+ return h.mode==='READ_ONLY'&&h.databaseConnected===true&&h.stagingPipeline?.enabled===false&&
+  h.stagingPipeline?.pricePolicy==='GOOGLE_LATEST_1000_MODEL_V1';
 }
 async function monitor(window,revision,{now=Date.now,wait=sleep,fetchFn=fetch,emit=console.log}={}){
  if(!Object.hasOwn(windows,window)||!/^[0-9a-f]{40}$/.test(revision))throw Error('INVALID_MONITOR_ARGUMENTS');
@@ -32,6 +40,11 @@ async function monitor(window,revision,{now=Date.now,wait=sleep,fetchFn=fetch,em
   emit(new Date(now()).toISOString(),status);
   if(status==='UNEXPECTED_CONFIGURATION')throw Error(status);
   if(status!=='HEALTHY')failed++;
+  if(window==='market'&&now()<end){
+   const ready=await observerReady(fetchFn).catch(()=>false);
+   emit(new Date(now()).toISOString(),ready?'OBSERVER_READY':'OBSERVER_UNAVAILABLE');
+   if(!ready)failed++;
+  }
   await wait(Math.max(0,Math.min(6*minute,end-now())));
  }
  return {window,failed};

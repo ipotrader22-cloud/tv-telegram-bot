@@ -44,7 +44,9 @@ slot IDs and aggregate only the eight matching completed batch receipts.
 The free probe can sleep. The owner's local Codex checks run
 `node engine-v2/ibkr-shadow-monitor.cjs history <deployed-sha>` from 07:54
 and the same command with `market` from 09:24. They check only the public
-health response every six minutes, ending at 09:22 and 10:22 respectively.
+health responses every six minutes, ending at 09:22 and 10:22 respectively.
+The market monitor checks the read-only observer as well as the probe so
+that an observer cold start can finish before the opening sample.
 Keep the computer awake, online and Codex running for monitoring and the
 follow-up report. No continuous availability guarantee. Roll back by stopping
 the dated monitors and restoring only the probe to

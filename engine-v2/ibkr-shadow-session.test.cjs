@@ -144,19 +144,25 @@ test('missing grant, unavailable cache, disconnect and expired slot never launch
 test('local observer sends bounded public health reads only, checks revision and stops on drift',async()=>{
  const {monitor,windows}=require('./ibkr-shadow-monitor.cjs');
  const revision='b'.repeat(40);
- let time=windows.history[0],calls=0;
+ let time=windows.history[0],calls=0,observerChecks=0;
  const deps={now:()=>time,wait:async ms=>{time+=ms;},emit:()=>{},fetchFn:async(url,opts)=>{
-  assert.equal(url,'https://vixale-ibkr-auth-probe.onrender.com/health');
   assert.equal(opts.method,undefined);assert.equal(opts.headers,undefined);assert.equal(opts.redirect,'error');
+  if(url==='https://vixale-engine-v2-shadow-observer.onrender.com/health'){
+   observerChecks++;
+   return Response.json({mode:'READ_ONLY',databaseConnected:true,stagingPipeline:{enabled:false,pricePolicy:'GOOGLE_LATEST_1000_MODEL_V1'}});
+  }
+  assert.equal(url,'https://vixale-ibkr-auth-probe.onrender.com/health');
   if(++calls===1)throw Error('cold start');
   return Response.json({ok:true,commit:revision,mode:'read-only-market-data-staging',persistentTokens:true,
    ownerConfigured:true,orders:false,financialWriter:false,productionProvider:false});
  }};
  assert.equal((await monitor('history',revision,deps)).failed,0);
  assert.equal(time,windows.history[1]);assert.ok(calls>10&&calls<20);
+ assert.equal(observerChecks,0);
  await assert.rejects(monitor('history',revision,deps),/OUTSIDE_MONITOR_WINDOW/);
  time=windows.market[0];
  await assert.rejects(monitor('market','c'.repeat(40),deps),/UNEXPECTED_CONFIGURATION/);
  assert.equal((await monitor('market',revision,deps)).failed,0);
  assert.equal(time,windows.market[1]);
+ assert.ok(observerChecks>0);
 });
