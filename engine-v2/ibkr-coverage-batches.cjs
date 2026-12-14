@@ -21,6 +21,8 @@ function aggregateBatchReceipts(receipts){
  const transportKeys=['requests','retries','rateLimited','sessionResets','totalMs'];
  const summary={status:'MEASURED',acceptance:'REQUIRES_REVIEW_OF_EACH_GATE',membershipHash,commit:receipts[0]?.commit,through:receipts[0]?.through,durationMs:0,universe:Object.fromEntries(counts.map(k=>[k,0])),transport:Object.fromEntries(transportKeys.map(k=>[k,0]))};
  if(!/^[a-f0-9]{40}$/.test(summary.commit||'')||!validDate(summary.through))fail('IBKR_BATCH_CONTEXT_INVALID');
+ summary.minuteThrough=receipts[0]?.minuteThrough??summary.through;
+ if(!validDate(summary.minuteThrough)||receipts.some(r=>(r?.minuteThrough??r?.through)!==summary.minuteThrough))fail('IBKR_BATCH_CONTEXT_INVALID');
  for(const r of receipts){
   const batch=coverageBatch(r?.batch?.index).metadata;
   if(seen.has(batch.index))fail('IBKR_BATCH_DUPLICATE');seen.add(batch.index);

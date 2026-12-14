@@ -1,5 +1,58 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## December 14 shadow schedule
+
+Owner-authorized staging amendment dated December 13, 2026. During market
+hours, ONE_MIN now uses the current NYSE date from 09:30 through the last
+closed minute at request start. Exclude the forming bar. Mark the first minute
+PENDING and reject gaps including 09:30. Before open and outside the session,
+retain the completed-session check below. Daily history always uses the last
+completed session. Never pool receipts across different minuteThrough dates.
+Coverage does not certify target evidence, volume units or strategy readiness.
+
+Only the fixed probe service with encrypted recovery configured starts the
+internal timer. It expires on December 14, 2026 at 10:21 ET. All times are ET.
+
+| Start | Observation |
+| --- | --- |
+| 08:00 through 09:10, every ten minutes | Eight ordered batches over 518 names, AAPL daily/minute history, Google/Yahoo daily comparison, ES futures and daily options, renewals and request counts |
+| 09:30 | Subscription, spread and LAST age for the seven prior positions |
+| 09:31:10 | First completed 09:30 minute and positive volume |
+| 09:35 | Holding quote freshness, intraday continuity and AAPL/ES sample |
+| 09:50 | Holding minute OHLC comparisons using matching opens and closes from Google and Yahoo, plus AAPL/ES sample |
+| 10:00 | Capture fresh real-time LAST observations for prior holdings and displayed candidates in memory |
+| 10:04 and 10:15 | Read Monday's actual Google references, compare captured prices and timestamp gaps, and compare each against the corresponding IBKR minute range and close. Repeat AAPL/ES at 10:15 |
+
+Use the fixed read-only observer snapshot, verified epoch, policy, dates,
+membership and decision time. A missing Monday review stays pending. Freshness
+requires a complete real-time non-halted equity quote with same-session LAST
+age of 0–60 seconds. A matching minute is not a simultaneous trade. Captures
+are lost on restart. Report comparison counts separately. Never change scores,
+infer fills, publish positions or attach a writer. The AAPL/ES sample, like
+the separate portfolio checks, can finish with partial or failed gates.
+
+No public trigger or extra credentials. Manual routes retain owner and CSRF
+checks. Each internal slot requires an atomic one-time marker in the existing
+authenticated private cache, separate from the grant. Only the digit 1 is
+stored with seven-day expiry. Missing consent or cache failure blocks work.
+An interrupted claim is not replayed. Cache loss invalidates recovery and
+markers. Check receipts before reauthorizing. Stale slots are never backdated.
+Use the sanitized IBKR_SHADOW_START, IBKR_SHADOW_AUTH_REQUIRED,
+IBKR_SHADOW_RESULT and IBKR_MARKET_DATA_RECEIPT log events. Check all 15
+slot IDs and aggregate only the eight matching completed batch receipts.
+
+The free probe can sleep. The owner's local Codex checks run
+`node engine-v2/ibkr-shadow-monitor.cjs history <deployed-sha>` from 07:54
+and the same command with `market` from 09:24. They check only the public
+health response every six minutes, ending at 09:22 and 10:22 respectively.
+Keep the computer awake, online and Codex running for monitoring and the
+follow-up report. No continuous availability guarantee. Roll back by stopping
+the dated monitors and restoring only the probe to
+`8331accaf2f8c378cfa33fa0d65e361be96a8769`. Verify Live SHA, grant recovery,
+health and anonymous 403s. Preserve the encrypted cache and Google writer.
+
+## Original staging decision
+
 Date: December 6, 2026. Scope: isolated read-only staging, never a production
 provider activation. Owner request authorizes implementation, tests and deployment
 to the existing probe only. Runtime acceptance is separate from source/CI/Live.

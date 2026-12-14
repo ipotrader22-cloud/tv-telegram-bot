@@ -1,5 +1,5 @@
 'use strict';
-// Only a fixed, private Render endpoint, one key and three operations. No
+// Only a fixed, private Render endpoint, grant key and dated run markers. No
 // reconnect or automatic replay after a socket closes with an unknown outcome.
 const net=require('node:net');
 const {fail,DataError}=require('./ibkr-mcp-client.cjs');
@@ -52,6 +52,11 @@ function privateStore(url,{connect=net.createConnection}={}){
   }).catch(()=>{throw unavailable();});
  }
  return {
+  // A marker contains only the digit 1. No authorization or market data.
+  claimTest:slot=>{
+   if(!Number.isInteger(slot)||slot<0||slot>=15)fail('IBKR_SLOT_INVALID');
+   return execute(['EVAL',CAS,'1','vixale:probe:shadow:20261214:'+slot,'','1']);
+  },
   read:()=>execute(['GET',KEY]),
   swap:(before,after)=>execute(['EVAL',CAS,'1',KEY,before??'',after??'']),
   erase:()=>execute(['DEL',KEY])
