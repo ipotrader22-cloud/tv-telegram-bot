@@ -25,6 +25,7 @@ const storageNotice=vault?'Encrypted refresh recovery enabled. Loss of the priva
 const tokens=createTokenManager({vault,renew:({client,refresh})=>token({grant_type:'refresh_token',client_id:client,refresh_token:refresh,resource:endpoint,scope})});
 const marketClient=createMcpClient({getToken:()=>tokens.getToken(),onUnauthorized:()=>{collector.clear();return tokens.reject();}});
 const collector=createCollector({client:marketClient,compareSources:createShadowComparison()});
+let shadowSchedule;
 let authWindow=0,authAttempts=0;
 async function request(url,options={}){
  if(new URL(url).origin!==issuer)throw fail('UNEXPECTED_ORIGIN',502);
@@ -144,7 +145,7 @@ async function handler(req,res){
      }
     }
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
-    if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
+    if(collector.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
     const client=await register(),state=random(),verifier=random(),browser=random();
     if(epoch!==disconnectEpoch)throw fail('IBKR_AUTH_CHANGED',409);
     pending={client,state,verifier,browser,expires:Date.now()+600000};
@@ -182,12 +183,12 @@ async function handler(req,res){
   const batchRoute=/^\/collect\/batch\/([1-8])$/.exec(path);
   if(req.method==='POST'&&(['/collect/smoke','/collect/universe'].includes(path)||batchRoute)){
    const f=await form(req);verifyForm(req,f);await tokens.getToken();
-   if(collector.running())throw fail('IBKR_COLLECTION_BUSY',409);
+   if(collector.running()||shadowSchedule?.running())throw fail('IBKR_COLLECTION_BUSY',409);
    observeCollection(collector.start(batchRoute?'batch':path.endsWith('universe')?'universe':'smoke',batchRoute?{batchIndex:Number(batchRoute[1])}:{}),{report:()=>collector.status(),authentication:()=>tokens.status(),emit:(kind,receipt)=>console.info({progress:'IBKR_MARKET_DATA_PROGRESS',complete:'IBKR_MARKET_DATA_RECEIPT',failed:'IBKR_COLLECTION_FAILED'}[kind],JSON.stringify(receipt))}).catch(()=>console.warn('IBKR_COLLECTION_FAILED'));
    res.writeHead(303,{Location:'/results'});return res.end();
   }
   if(req.method==='POST'&&path==='/disconnect'){
-   const f=await form(req);verifyForm(req,f);disconnectEpoch++;pending=null;collector.clear();marketClient.reset();await tokens.disconnect();session=null;
+   const f=await form(req);verifyForm(req,f);disconnectEpoch++;pending=null;shadowSchedule?.cancel();collector.clear();marketClient.reset();await tokens.disconnect();session=null;
    setCookie(res,'__Host-vixale_session','',0);res.writeHead(303,{Location:'/'});return res.end();
   }
   if(req.method==='POST'&&path==='/refresh'){
@@ -202,13 +203,17 @@ if(require.main===module){
  const server=http.createServer(handler);server.requestTimeout=30000;
  process.once('SIGTERM',()=>{
   if(collector.running())console.info('IBKR_MARKET_DATA_INTERRUPTED',JSON.stringify(collectionReceipt(collector.status(),tokens.status())));
-  collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();
+  shadowSchedule?.cancel();collector.clear();tokens.clear();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),5000).unref();
  });
  async function start(){
   if(vault){
    if(!enabled())throw fail('OWNER_SECRET_NOT_CONFIGURED',503);
    try{await tokens.recover();}
    catch(e){if(safeCode(e)!=='IBKR_REAUTHORIZATION_REQUIRED')throw e;}
+   shadowSchedule=require('./ibkr-shadow-schedule.cjs').startShadowSchedule({
+    env:process.env,collector,tokens,client:marketClient,
+    store:require('./ibkr-private-store.cjs').privateStore(process.env.IBKR_RECOVERY_URL)
+   });
   }
   server.listen(process.env.PORT||10000,'0.0.0.0',()=>console.info('IBKR_MARKET_DATA_STAGING_STARTED orders=false persistentTokens='+!!vault+' financialWriter=false'));
  }

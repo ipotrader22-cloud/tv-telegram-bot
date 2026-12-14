@@ -37,6 +37,9 @@ async function run(){
   }});
   const initial=make();await initial.recover();await initial.accept(grant);
   const before=await store.read();assert.doesNotMatch(before,/mock-/);
+  assert.equal(await store.claimTest(0),true);
+  assert.equal(await store.claimTest(0),false);
+  assert.equal(await store.read(),before);
   initial.clear();
   const restarted=make();await restarted.recover();assert.equal(calls,1);
   assert.equal(await restarted.getToken(),grant.access);

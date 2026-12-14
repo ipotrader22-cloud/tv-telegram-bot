@@ -1,3 +1,19 @@
+## December 13, 2026 — Monday IBKR shadow checks
+
+Handbook update required: YES. During the regular session the isolated
+probe now measures closed minutes from today's exact 09:30 ET open. At
+09:30 the result is PENDING. At 10:00 all 30 bars through 09:59 are required.
+Daily history still ends at the last completed session. Receipts distinguish
+the two dates. No broker entitlement or test changes the production provider.
+
+On December 14 only, the probe schedules eight premarket slices and seven
+market checks. See the [schedule and rollback](ADR_IBKR_MARKET_DATA_SERVICE.md#december-14-shadow-schedule).
+Google remains the production source. The probe reads the observer snapshot
+and measures differences without submitting model decisions, orders or writes.
+Use Render IBKR_SHADOW_RESULT and IBKR_MARKET_DATA_RECEIPT events for the
+owner report. Missing receipts, stale snapshots and unavailable sources must
+stay explicit. No customer communication is part of this test.
+
 ## December 12, 2026 — Encrypted recovery across IBKR probe restarts
 
 Live [recovery evidence](releases/IBKR_MARKET_DATA_STAGING_ACCEPTANCE.md):
