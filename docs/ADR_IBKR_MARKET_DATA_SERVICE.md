@@ -1,5 +1,64 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## Internal equity quote selection and renewal
+
+December 14, 2026. The owner authorized an internal read-only repair. The
+staging service runs on the isolated IBKR branch. The public website,
+writer, observer, broker execution and existing Google pricing policy remain
+unchanged. No new credential storage, environment settings or paid resources.
+
+The morning run recorded 15 successful rotations followed by an unconfirmed
+claim at 10:09:29 ET. The 10:15 assessment was blocked. No reliable historical
+error code identifies the cause. The new IBKR_RENEWAL event contains only
+CLAIM, EXCHANGE or COMMIT, a bounded reason category, attempt count, startup
+flag and action. The owner session shows the last failure until reconnection.
+Never record a response body, access token, refresh token, client ID or key.
+
+For grants lasting at least five minutes, refresh 90 seconds before expiry.
+Shorter grants retain the 60-second margin. Readers wait for a single
+pending exchange. Retry only connection establishment errors that precede
+HTTP transmission, at most twice after one and two seconds. A response,
+read timeout or reset can mean the provider consumed the grant. Do not
+replay. See [OAuth refresh token rotation](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14.2).
+An old request's 401 cannot remove a replacement access token. An active
+token rejection still invalidates local access and requests cache removal.
+
+This supersedes the blanket cache retry rule below only for transient reads
+and reconciled compare-and-swap operations. On lost acknowledgement, re-read
+the exact random ticket or ciphertext. Accept the intended value, retry only
+against the still-matching predecessor (two bounded retries), and stop on a
+conflict. Never replay a broker exchange to repair a cache write. A replacement
+process can briefly wait for an in-flight rotation to commit. An unfinished
+claim requires new consent. Disconnect and restart protections remain in force.
+
+POST /unlock uses the same owner-secret, origin, CSRF and rate checks to
+open the two-hour owner session independently of IBKR. POST /collect/quotes
+requires the owner session and CSRF. It reads the fixed Engine 2 observer
+snapshot, checks policy, epoch, date, counts and unique pinned identities.
+The previous session's basket is allowed during the morning handover through
+10:05 ET. No client-selected symbol, URL or broker method. Only one collection
+runs at a time. Private GET /quotes and /quotes.json re-evaluate age without
+fetching. The last basket remains in process memory. Logs contain only counts
+and aggregate status. Raw acceptance tests still measure IBKR alone.
+
+For equities prefer IBKR REALTIME with a valid spread and non-halted
+regular-session LAST aged 0–60 seconds at evaluation. Bid/ask timestamp
+freshness remains unverified. On missing consent, transport failure, stale or
+invalid quotes, validate the same symbol's Google Finance chart and use only
+the most recent completed regular minute with positive volume, age at most
+five minutes from bar end. Recheck ages across the basket. Label Google as
+indicative and never borrow a spread, certify a fill, trigger a stop/target
+or relabel a bar as realtime. Known halts stay unavailable. Outside regular
+hours use only the final completed session minute, including early closes.
+This feature does not provide Google fallback for futures or options.
+
+Verify /health and anonymous 403/no-store on the private routes. With fresh
+consent confirm automatic ROTATED before expiry, a subsequent read and source
+counts. Simulated failure tests cannot certify live renewal. For rollback
+restore only probe commit 33ad75a0802fe9a498eceba0a0c134180b054911 and check
+Live SHA, startup and protected routes. Keep the existing encrypted vault
+format. Reauthorize if needed. No production or data rollback.
+
 ## December 14 shadow schedule
 
 Owner-authorized staging amendment dated December 13, 2026. During market

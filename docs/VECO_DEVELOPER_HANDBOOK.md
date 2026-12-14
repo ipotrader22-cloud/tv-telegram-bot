@@ -1,3 +1,25 @@
+## December 14, 2026 — Internal IBKR renewal and equity fallback
+
+Handbook update required: YES. The 10:09:29 ET refresh logged CLAIMED
+without ROTATED. The 10:15 check reported AUTH_REQUIRED. The previous build
+provided no evidence identifying the failing step. Do not infer an expiration
+interval, replay the refresh token or restore old cache contents.
+
+The staging probe records fixed renewal phase and reason codes. Reconnect
+through official IBKR read-only consent if a claim remains unfinished or
+authorization is rejected. No automated login or MFA. See the
+[staging decision](ADR_IBKR_MARKET_DATA_SERVICE.md#internal-equity-quote-selection-and-renewal).
+
+At the probe root, resume with the owner secret or use **Unlock quote checks
+without connecting**. Select **Check internal portfolio quotes** to read
+the current observer basket. The private /quotes and /quotes.json views
+show snapshot age and source per symbol. New checks require a protected POST.
+During regular hours a complete, fresh IBKR LAST takes priority. A recent
+completed Google minute close is indicative. A known halt or no acceptable
+source leaves the price unavailable. After hours, only the final completed
+Google session minute is eligible. Google remains the production provider.
+No scheduled collection, decision, financial write or customer output is added.
+
 ## December 13, 2026 — Monday IBKR shadow checks
 
 Handbook update required: YES. During the regular session the isolated
