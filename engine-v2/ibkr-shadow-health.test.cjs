@@ -6,7 +6,7 @@ const {createSchedule}=require('./ibkr-shadow-schedule.cjs');
 const {createProviderHealth}=require('./ibkr-provider-health.cjs');
 const {diagnose,runAudit,reasons}=require('./ibkr-history-audit.cjs');
 const {DataError}=require('./ibkr-mcp-client.cjs');
-const observed=Date.parse('2026-12-15T00:30:00Z');
+const observed=Date.parse('2026-12-15T10:30:00Z');
 const raw={time:['2026-12-14T14:30:00Z'],open:[2],high:[3],low:[1],close:[2],volume:[1],source:'Last',chart_step:86400};
 test('alerts deduplicate across polls, detect loss and recovery, and never log state contents',()=>{
  let t=0,ok=true;
@@ -32,7 +32,9 @@ test('daily audit separates malformed prices, volume, time and range without rel
   {daily:{status:'INCOMPLETE',completedBars:201}},{daily:{status:'INCOMPLETE',completedBars:210}}]),
   {OTHER_ERROR:1,PASS:1,IDENTITY_BLOCKED:1,SHORT_200_TO_209:1,MISSING_SESSION:1});
 });
-test('audit is separate from Tuesday and stops on lost authorization or a deadline',async()=>{
+test('premarket audit is separate from the batches and stops on lost authorization or a deadline',async()=>{
+ assert.equal(due(Date.parse('2026-12-15T00:30:00Z')),undefined);
+ assert.ok(audit.end<plan[0].start);
  assert.equal(due(audit.end),undefined);assert.equal(due(audit.start-1),undefined);
  assert.equal(due(observed),audit);assert.equal(audit.slot,plan.length);
  let calls=0;

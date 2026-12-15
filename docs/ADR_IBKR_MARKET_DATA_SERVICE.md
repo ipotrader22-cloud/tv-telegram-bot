@@ -13,8 +13,8 @@ Monday morning's eight verified batches covered the December 11 close.
 All 518 were attempted, 513 identities were verified, 328 daily checks
 passed and 512 minute checks passed. Of 190 daily failures, five occurred
 before identity verification and 185 after. Those original receipts have
-no per-symbol reasons. A separate one-shot audit on December 14 between
-18:45 and 21:45 ET has a 35-minute budget and its own marker. It reads
+no per-symbol reasons. A separate one-shot audit on December 15 between
+05:15 and 07:40 ET has a 35-minute budget and its own marker. It reads
 up to 211 daily observations for each verified identity. Apply the same
 strict validator at both the current close and the preceding close.
 The replay uses today's payload. It cannot establish yesterday's exact

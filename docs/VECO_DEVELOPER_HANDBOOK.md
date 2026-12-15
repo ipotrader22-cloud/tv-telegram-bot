@@ -1,7 +1,7 @@
 ## December 15, 2026 — IBKR full-session rehearsal
 
 Handbook update required: YES. See the [schedule and recovery procedure](ADR_IBKR_MARKET_DATA_SERVICE.md#december-15-2026-shadow-test-and-exception-alerts).
-Only the isolated IBKR probe collects data. The single December 14 evening
+Only the isolated IBKR probe collects data. The single December 15 premarket
 history diagnostic is separate from the 54 Tuesday slots. Verify the
 IBKR_SHADOW_ARMED date and count, then compare unique slot receipts,
 matching commit and membership. Check aggregate dailyReasons for the eight

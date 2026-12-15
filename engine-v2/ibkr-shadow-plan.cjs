@@ -16,10 +16,10 @@ const plan=[
  const start=Date.parse(DATE+'T05:00:00Z')+(minute*60+offset)*1000;
  return {phase,slot,start,end:start+duration*1000,minute};
 });
-// One independent diagnostic on Monday. Never include this in Tuesday's receipts.
-const audit={phase:'audit',slot:plan.length,start:Date.parse(PRIOR+'T23:45:00Z'),end:Date.parse(DATE+'T02:45:00Z')};
+// One premarket diagnostic, distinct from the eight scheduled batches.
+const audit={phase:'audit',slot:plan.length,start:Date.parse(DATE+'T10:15:00Z'),end:Date.parse(DATE+'T12:40:00Z')};
 function due(at){
- if(at>=audit.start&&at<audit.end&&localET(new Date(at).toISOString()).date===PRIOR)return audit;
+ if(at>=audit.start&&at<audit.end&&localET(new Date(at).toISOString()).date===DATE)return audit;
  if(at<plan[0].start||at>=plan.at(-1).end)return;
  const et=localET(new Date(at).toISOString());
  if(et.date!==DATE)return;

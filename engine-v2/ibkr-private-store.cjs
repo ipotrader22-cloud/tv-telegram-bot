@@ -2,7 +2,7 @@
 // Only a fixed, private Render endpoint, grant key and dated run markers. No
 // reconnect or automatic replay after a socket closes with an unknown outcome.
 const net=require('node:net');
-const {DATE,PRIOR,plan,audit}=require('./ibkr-shadow-plan.cjs');
+const {DATE,plan,audit}=require('./ibkr-shadow-plan.cjs');
 const {fail,DataError}=require('./ibkr-mcp-client.cjs');
 const KEY='vixale:probe:grant:v1';
 const CAS="if (redis.call('GET',KEYS[1]) or '')~=ARGV[1] then return 0 end if ARGV[2]=='' then redis.call('DEL',KEYS[1]) else redis.call('SET',KEYS[1],ARGV[2],'EX',604800) end return 1";
@@ -56,8 +56,7 @@ function privateStore(url,{connect=net.createConnection}={}){
   // A marker contains only the digit 1. No authorization or market data.
   claimTest:slot=>{
    if(!Number.isInteger(slot)||slot<0||(!plan[slot]&&slot!==audit.slot))fail('IBKR_SLOT_INVALID');
-   const date=slot===audit.slot?PRIOR:DATE;
-   return execute(['EVAL',CAS,'1','vixale:probe:shadow:'+date.replaceAll('-','')+':'+slot,'','1']);
+   return execute(['EVAL',CAS,'1','vixale:probe:shadow:'+DATE.replaceAll('-','')+':'+slot,'','1']);
   },
   read:()=>execute(['GET',KEY]),
   swap:(before,after)=>execute(['EVAL',CAS,'1',KEY,before??'',after??'']),
