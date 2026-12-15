@@ -1,5 +1,63 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## December 15, 2026 shadow test and exception alerts
+
+This supersedes Monday's expired schedule only. Use the single staging
+instance with the existing encrypted private store. No new endpoint,
+secret, broker method, financial writer, publication or order path.
+Google remains the production source. Each slot requires its own atomic
+marker under the New York date and slot number with seven-day expiration.
+Restart skips claimed slots, including interrupted ones. No backfill.
+
+Monday morning's eight verified batches covered the December 11 close.
+All 518 were attempted, 513 identities were verified, 328 daily checks
+passed and 512 minute checks passed. Of 190 daily failures, five occurred
+before identity verification and 185 after. Those original receipts have
+no per-symbol reasons. A separate one-shot audit on December 15 between
+05:15 and 07:40 ET has a 35-minute budget and its own marker. It reads
+up to 211 daily observations for each verified identity. Apply the same
+strict validator at both the current close and the preceding close.
+The replay uses today's payload. It cannot establish yesterday's exact
+response. Range magnitude counts are diagnostic only. Never repair a
+bar by clipping, rounding, removing sessions or relaxing the gate.
+Only fixed reason counts, timing, revision and manifest evidence enter
+logs. A transport or authorization outage stops the audit.
+
+Tuesday's 54 slots use EST and verify the exchange calendar. The original
+eight batches run at 08:00 through 09:10 every ten minutes. Aggregate
+only the matching Tuesday receipts with December 14 daily and minute data.
+At 09:30, 09:31:10, 09:35 and 09:50 check the prior ten holdings,
+completed opening minutes, AAPL/ES sample and external comparisons as
+in the earlier schedule. Use the fixed observer and pinned universe.
+Run the morning capture at 10:00 and compare Tuesday's actual published
+references at 10:04 and 10:15. An unavailable review remains pending.
+Morning capture is memory-only and may be lost during a restart.
+
+Exercise the internal equity selector at 09:40, 09:55, after the 10:00
+and 10:04 raw checks, 10:10, every ten minutes from 10:20 through
+15:50, and 15:57. The 16:02 check requires final regular-session
+minute closes. Stop admitting work at 16:10 ET. These are snapshots,
+not a streaming feed. A bounded in-flight request may finish late,
+in which case the window guard prevents a successful receipt.
+Separate quote slots may still check Google with a missing grant if
+the private marker store works. Never count fallback as IBKR coverage.
+
+While running through the test window, the service logs
+IBKR_SHADOW_HEALTH every five minutes and IBKR_SHADOW_ALERT on a change
+to an exception or recovery. The local chat monitor inspects only public
+readiness responses and sanitized Render events. Check login failures,
+missing receipts, rate limits, repeated data outages and revision drift.
+Deduplicate incidents, report only actionable changes and a final summary.
+Keep all secrets out of chat. A cold start requires time for recovery.
+Free instances can sleep, local monitoring requires an awake computer
+and neither mechanism guarantees delivery. An always-on upgrade requires
+separate expenditure approval. No paid resource is provisioned here.
+
+Rollback by restoring only the probe to
+aa11104058efa2703e01641d66bcd6048bbea79b and pausing the matching
+local monitor. Verify health, startup and grant status. Retain all
+markers and encrypted recovery records. Never restore old credentials.
+
 ## Internal equity quote selection and renewal
 
 December 14, 2026. The owner authorized an internal read-only repair. The

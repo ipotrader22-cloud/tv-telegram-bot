@@ -4,7 +4,7 @@ const {indexUniverse}=require('./index-universe.cjs');
 const {localET}=require('./market-data-adapter.cjs');
 const {createGoogleChartSource}=require('./google-finance-chart-source.cjs');
 const {fail,safeCode}=require('./ibkr-mcp-client.cjs');
-const DATE='2026-12-14',PRIOR='2026-12-11';
+const {DATE,PRIOR}=require('./ibkr-shadow-plan.cjs');
 const OBSERVER='https://vixale-engine-v2-shadow-observer.onrender.com/v2/model/snapshot';
 const pinned=new Set(indexUniverse().candidates);
 const validPrice=v=>Number.isFinite(v)&&v>0;
@@ -22,9 +22,9 @@ function targets(feed,review){
  const held=positions.map(p=>p.ticker);
  check(held.every(t=>pinned.has(t))&&new Set(held).size===held.length);
  if(!review){
-  check(held.length===7&&Array.isArray(feed.candidates)&&feed.candidates.length<=10);
+  check(held.length===10&&Array.isArray(feed.candidates)&&feed.candidates.length<=10);
   const candidates=feed.candidates.map(c=>c.ticker);
-  check(candidates.every(t=>pinned.has(t)));
+  check(candidates.every(t=>pinned.has(t))&&new Set([...held,...candidates]).size===held.length+candidates.length);
   return {held,tickers:[...new Set([...held,...candidates])],references:new Map()};
  }
  check(feed.research_session_date===PRIOR&&inSession(feed.decision_at)&&

@@ -96,12 +96,14 @@ function project(batch,at){
 function createEquityQuotes({collector,tokens,fetchFn=fetch,now=()=>Date.now(),read=()=>snapshot(fetchFn),
  chart=createGoogleChartSource({fetchFn:(url,options)=>fetchFn(url,{...options,redirect:'error'})})}){
  let running=false,epoch=0,batch=null,failure=null;
- async function run(){
+ async function run({guard=()=>{}}={}){
   if(running)fail('IBKR_COLLECTION_BUSY',409);
   running=true;const generation=epoch;batch=null;failure=null;
   try{
+   guard();
    const feed=await read(),started=now(),ctx=market(started),tickers=members(feed,started);
    const check=()=>{
+    guard();
     if(epoch!==generation)fail('IBKR_AUTH_CHANGED',409);
     if(now()-started>=120000)fail('IBKR_COLLECTION_DEADLINE');
    };

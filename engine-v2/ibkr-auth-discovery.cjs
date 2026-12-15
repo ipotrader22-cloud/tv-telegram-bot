@@ -240,7 +240,7 @@ if(require.main===module){
    try{await tokens.recover();}
    catch(e){if(safeCode(e)!=='IBKR_REAUTHORIZATION_REQUIRED')throw e;}
    shadowSchedule=require('./ibkr-shadow-schedule.cjs').startShadowSchedule({
-    env:process.env,collector,tokens,client:marketClient,
+    env:process.env,collector,tokens,client:marketClient,equityQuotes,busy:()=>busy,
     store:require('./ibkr-private-store.cjs').privateStore(process.env.IBKR_RECOVERY_URL)
    });
   }

@@ -1,3 +1,20 @@
+## December 15, 2026 — IBKR full-session rehearsal
+
+Handbook update required: YES. See the [schedule and recovery procedure](ADR_IBKR_MARKET_DATA_SERVICE.md#december-15-2026-shadow-test-and-exception-alerts).
+Only the isolated IBKR probe collects data. The single December 15 premarket
+history diagnostic is separate from the 54 Tuesday slots. Verify the
+IBKR_SHADOW_ARMED date and count, then compare unique slot receipts,
+matching commit and membership. Check aggregate dailyReasons for the eight
+premarket batches and IBKR_SHADOW_RESULT quote counts, ages and failure
+categories for the 40 regular-session selector checks and the closing check.
+The cloud timer runs only while the service is awake. Use the local Codex
+monitor for read-only readiness and exception reporting through the close.
+If AUTH_REQUIRED persists, reconnect at the probe using the owner secret
+and official read-only IBKR consent. Never replay an interrupted claim.
+No production provider, portfolio record, approval threshold or email
+configuration changes. Rollback restores only the prior probe build and
+pauses its dated monitor.
+
 ## December 14, 2026 — Internal IBKR renewal and equity fallback
 
 Handbook update required: YES. The 10:09:29 ET refresh logged CLAIMED
