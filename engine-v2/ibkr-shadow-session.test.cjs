@@ -9,30 +9,30 @@ const {aggregateBatchReceipts}=require('./ibkr-coverage-batches.cjs');
 function minutes(day,count,open='14:30'){
  return Array.from({length:count},(_,i)=>new Date(Date.parse(day+'T'+open+':00Z')+i*60000).toISOString());
 }
-const friday=minutes('2026-12-11',390),monday=minutes(DATE,31);
+const priorDay=minutes('2026-12-14',390),tradingDay=minutes(DATE,31);
 function bars(time,at=DATE+'T15:00:00Z'){
  const raw={time,source:'Last',chart_step:60};
  for(const k of ['open','close','high','low','volume'])raw[k]=time.map(()=>100);
  return history(raw,{step:'ONE_MIN',ticker:'AAPL',contractId:265598,at});
 }
-test('Monday 10:00 selects exactly the 30 completed same-day minutes, keeping daily history separate',()=>{
- const h=bars([...friday,...monday]);
+test('Tuesday 10:00 selects exactly the 30 completed same-day minutes, keeping daily history separate',()=>{
+ const h=bars([...priorDay,...tradingDay]);
  assert.equal(h.through,DATE);assert.equal(h.completedBars,30);assert.equal(h.openingPresent,true);
  assert.equal(h.incompleteExcluded,1);assert.equal(h.status,'PASS');assert.equal(h.engineReady,false);
- assert.deepEqual(h.rows.map(b=>b.start),monday.slice(0,30));
- const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-11',aaplIntraday:h},{});
- assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-11');
- const old=bars(friday);assert.equal(old.status,'INCOMPLETE');assert.equal(old.missingCount,30);assert.equal(old.completedBars,0);
+ assert.deepEqual(h.rows.map(b=>b.start),tradingDay.slice(0,30));
+ const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-14',aaplIntraday:h},{});
+ assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-14');
+ const old=bars(priorDay);assert.equal(old.status,'INCOMPLETE');assert.equal(old.missingCount,30);assert.equal(old.completedBars,0);
 });
 test('first minute pending, missing opening and gaps cannot pass as live continuity',()=>{
- const raw=[...friday,...monday];
+ const raw=[...priorDay,...tradingDay];
  const pending=bars(raw,DATE+'T14:30:59.999Z');
  assert.equal(pending.status,'PENDING');assert.equal(pending.openingPresent,false);assert.equal(pending.completedBars,0);
  assert.equal(bars(raw,DATE+'T14:31:00Z').completedBars,1);
- assert.deepEqual(bars(monday.slice(1)).missing,[570]);
- assert.deepEqual(bars(monday.filter((_,i)=>i!==14)).missing,[584]);
- assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-11');
- assert.equal(bars(friday,'2026-12-12T15:15:00Z').through,'2026-12-11');
+ assert.deepEqual(bars(tradingDay.slice(1)).missing,[570]);
+ assert.deepEqual(bars(tradingDay.filter((_,i)=>i!==14)).missing,[584]);
+ assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-14');
+ assert.equal(bars(priorDay,'2026-12-14T22:15:00Z').through,'2026-12-14');
 });
 test('DST and early close use actual exchange boundaries',()=>{
  const july=bars(minutes('2026-07-06',30,'13:30'),'2026-07-06T14:00:00Z');
@@ -46,21 +46,21 @@ test('cannot pool premarket and regular session receipts',()=>{
  assert.equal(aggregateBatchReceipts(receipts).universe.attempted,518);
  receipts[2].minuteThrough=DATE;assert.throws(()=>aggregateBatchReceipts(receipts));
 });
-const held=['AAPL','MSFT','NVDA','GOOG','AMZN','TSLA','META'];
+const held=['AAPL','MSFT','NVDA','GOOG','AMZN','TSLA','META','PG','LYV','AMT'];
 function snapshot(review=false){
- return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-11',
-  active_count:7,active_portfolio:held.map(ticker=>({ticker})),candidates:[{ticker:'DIS'}],
-  research_session_date:'2026-12-11',decision_at:DATE+'T15:01:00Z',
+ return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-14',
+  active_count:held.length,active_portfolio:held.map(ticker=>({ticker})),candidates:[{ticker:'DIS'}],
+  research_session_date:'2026-12-14',decision_at:DATE+'T15:01:00Z',
   quote_times:held.map(ticker=>({ticker,provider:'GOOGLEFINANCE',price:100,timestamp:DATE+'T14:58:12Z'}))};
 }
 const collector={
  equityId:async()=>265598,
  equityQuote:async()=>quote({'top-status':{status:'REALTIME'},'bid-ask':{bid:99,ask:101},
   last:{price:100,ts:Date.parse(DATE+'T14:59:55Z')/1000}},{at:DATE+'T15:00:00Z'}),
- minute:async()=>bars(monday)
+ minute:async()=>bars(tradingDay)
 };
 test('holdings and candidates come from the validated observer, no stale or foreign substitution',()=>{
- assert.equal(targets(snapshot(),false).tickers.length,8);
+ assert.equal(targets(snapshot(),false).tickers.length,11);
  for(const change of [s=>s.snapshot_date='2026-12-10',s=>s.active_portfolio[1].ticker='AAPL',s=>s.price_policy='other',s=>s.active_portfolio[1].ticker='FAKE']){
   const s=snapshot();change(s);assert.throws(()=>targets(s,false));
  }
@@ -69,10 +69,10 @@ test('holdings and candidates come from the validated observer, no stale or fore
  }
 });
 test('fresh quotes require current regular-session LAST, real-time status, valid spread and no halt',async()=>{
- for(const patch of [{},{classification:'FROZEN'},{halted:true},{complete:false},{fresh:false},{sourceTime:friday[0]}]){
+ for(const patch of [{},{classification:'FROZEN'},{halted:true},{complete:false},{fresh:false},{sourceTime:priorDay[0]}]){
   const r=await measurePortfolio({phase:'freshness',collector:{...collector,equityQuote:async()=>({...await collector.equityQuote(),...patch})},fetchFn:async()=>Response.json(snapshot())});
-  assert.equal(r.held.requested,7);assert.equal(r.held.freshRealTime,Object.keys(patch).length?0:7);
-  assert.equal(r.exactOpen,7);assert.equal(r.continuous,7);assert.equal(r.positiveVolume,7);
+  assert.equal(r.held.requested,10);assert.equal(r.held.freshRealTime,Object.keys(patch).length?0:10);
+  assert.equal(r.exactOpen,10);assert.equal(r.continuous,10);assert.equal(r.positiveVolume,10);
  }
 });
 test('review matches original reference timestamps and reports pending before publication',async()=>{
@@ -80,36 +80,39 @@ test('review matches original reference timestamps and reports pending before pu
  await measurePortfolio({phase:'capture',collector,captured,fetchFn:async()=>Response.json(snapshot())});
  const get=review=>measurePortfolio({phase:'assessment',collector,captured,fetchFn:async()=>Response.json(snapshot(review)),now:()=>Date.parse(DATE+'T15:15:00Z')});
  assert.equal((await get(false)).status,'REVIEW_PENDING');
- const r=await get(true);assert.equal(r.decisionMinuteMatches,7);assert.equal(r.insideMinuteRange,7);assert.equal(r.maxDecisionCloseBps,0);
- assert.equal(r.captureMatches,7);assert.equal(r.maxCaptureBps,0);assert.equal(r.maxTimeDifferenceMs,103000);
+ const r=await get(true);assert.equal(r.decisionMinuteMatches,10);assert.equal(r.insideMinuteRange,10);assert.equal(r.maxDecisionCloseBps,0);
+ assert.equal(r.captureMatches,10);assert.equal(r.maxCaptureBps,0);assert.equal(r.maxTimeDifferenceMs,103000);
  assert.doesNotMatch(JSON.stringify(r),/AAPL|GOOG|timestamp|price_policy/);
 });
 test('minute comparisons use matching timestamps and keep provider failures distinct',async()=>{
- const b=bars(monday).rows;
- const d=differences(new Map(b.map(r=>[Date.parse(r.start),r])),[...b,{...b[0],start:friday[0]}]);
+ const b=bars(tradingDay).rows;
+ const d=differences(new Map(b.map(r=>[Date.parse(r.start),r])),[...b,{...b[0],start:priorDay[0]}]);
  assert.equal(d.matched,30);assert.equal(d.openBps,0);assert.throws(()=>differences(new Map(),[b[0],b[0]]));
  const fetchFn=async url=>{
   if(url.includes('onrender.com'))return Response.json(snapshot());
   if(url.includes('yahoo.com')){
    const symbol=new URL(url).pathname.split('/').pop();
-   return Response.json({chart:{result:[{meta:{symbol,dataGranularity:'1m'},timestamp:[Date.parse(monday[0])/1000],indicators:{quote:[{open:[100],close:[101]}]}}]}});
+   return Response.json({chart:{result:[{meta:{symbol,dataGranularity:'1m'},timestamp:[Date.parse(tradingDay[0])/1000],indicators:{quote:[{open:[100],close:[101]}]}}]}});
   }
   throw Error('unavailable');
  };
  const r=await measurePortfolio({phase:'sources',collector,fetchFn});
- assert.equal(r.google.symbols,0);assert.equal(r.yahoo.symbols,7);assert.equal(r.yahoo.minutes,7);assert.equal(r.yahoo.openings,7);
+ assert.equal(r.google.symbols,0);assert.equal(r.yahoo.symbols,10);assert.equal(r.yahoo.minutes,10);assert.equal(r.yahoo.openings,10);
 });
-test('schedule is bounded to Monday, no make-up outside windows or user-specified slots',()=>{
- assert.equal(plan.length,15);
+test('schedule is bounded to Tuesday, no make-up outside windows or user-specified slots',()=>{
+ assert.equal(plan.length,54);
  for(const [i,p] of plan.entries()){
   assert.equal(due(p.start).slot,i);assert.equal(due(p.end-1).slot,i);
   assert.equal(due(p.start+86400000),undefined);
  }
- assert.equal(due(plan[0].start-1),undefined);assert.equal(due(plan.at(-1).end),undefined);
+ assert.equal(due(plan[0].start-1),undefined);
+ assert.equal(plan.filter(p=>p.phase==='quotes').length,38);
+ assert.equal(plan.at(-1).phase,'close');
+ assert.ok(plan.every((p,i)=>!i||p.start>=plan[i-1].end));assert.equal(due(plan.at(-1).end),undefined);
  assert.equal(due(Date.parse(DATE+'T14:29:59Z')),undefined);
  assert.equal(startShadowSchedule({env:{RENDER_SERVICE_ID:'other'},store:{}}),undefined);
  const store=privateStore('redis://default:'+'x'.repeat(32)+'@red-123456789012:6379');
- assert.throws(()=>store.claimTest(-1));assert.throws(()=>store.claimTest('0'));assert.throws(()=>store.claimTest(16));
+ assert.throws(()=>store.claimTest(-1));assert.throws(()=>store.claimTest('0'));assert.throws(()=>store.claimTest(55));
 });
 function fixture(){
  const got=[],markers=new Set(),calls=[],metrics=()=>({requests:0,retries:0,sessionResets:0,rateLimited:0});
@@ -117,11 +120,12 @@ function fixture(){
  const deps={now:()=>time,revision:'a'.repeat(40),emit:(kind,x)=>got.push([kind,x]),
   collector:{running:()=>false,start:async(mode,opts)=>calls.push([mode,opts?.batchIndex]),status:()=>({status:'MEASURED'})},
   client:{metrics},tokens:{getToken:async()=>{},status:()=>({expiresAt:auth?'set':null,renewals:2})},
+  equityQuotes:{running:()=>false,run:async()=>({status:'REALTIME',ibkr:1,google:0,missing:0,rows:[{source:'IBKR_MCP',realTime:true,ageMs:0}]})},
   portfolio:async({phase})=>({status:'MEASURED',phase}),
   store:{claimTest:async i=>{if(markers.has(i))return false;markers.add(i);return true;}}};
  return {deps,got,markers,calls,setTime:t=>time=t,setAuth:a=>auth=a};
 }
-test('full rehearsal visits eight distinct batches and all seven market stages once across restarts',async()=>{
+test('full rehearsal visits eight distinct batches and all market stages once across restarts',async()=>{
  const f=fixture(),runner=createSchedule(f.deps);
  for(const job of plan){
   f.setTime(job.start);await Promise.all([runner.tick(),runner.tick()]);await createSchedule(f.deps).tick();
@@ -129,6 +133,7 @@ test('full rehearsal visits eight distinct batches and all seven market stages o
  assert.deepEqual(f.calls.slice(0,8).map(c=>c[1]),[1,2,3,4,5,6,7,8]);
  assert.deepEqual(f.got.filter(([k])=>k==='RESULT').map(([,v])=>v.phase),plan.map(p=>p.phase));
  assert.equal(f.calls.filter(c=>c[0]==='smoke').length,3);
+ assert.equal(f.got.filter(([k,r])=>k==='RESULT'&&r.quotes&&r.phase!=='close').length,40);
  assert.ok(f.got.filter(([k])=>k==='RESULT').every(([,x])=>x.status==='MEASURED'&&!x.orders&&!x.financialWriter&&!x.productionProvider));
 });
 test('missing grant, unavailable cache, disconnect and expired slot never launch a collection',async()=>{
@@ -164,5 +169,5 @@ test('local observer sends bounded public health reads only, checks revision and
  await assert.rejects(monitor('market','c'.repeat(40),deps),/UNEXPECTED_CONFIGURATION/);
  assert.equal((await monitor('market',revision,deps)).failed,0);
  assert.equal(time,windows.market[1]);
- assert.ok(observerChecks>0);
+ assert.ok(observerChecks>60);
 });

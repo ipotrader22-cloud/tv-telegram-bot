@@ -6,8 +6,8 @@ const url='https://vixale-ibkr-auth-probe.onrender.com/health';
 const observer='https://vixale-engine-v2-shadow-observer.onrender.com/health';
 const minute=60000;
 const windows={
- history:[plan[0].start-7*minute,plan[8].start-8*minute],
- market:[plan[8].start-7*minute,plan.at(-1).end+minute]
+ history:[plan[0].start-10*minute,plan[8].start-10*minute],
+ market:[plan[8].start-10*minute,plan.at(-1).end+minute]
 };
 async function verify(revision,fetchFn=fetch){
  const res=await fetchFn(url,{redirect:'error',signal:AbortSignal.timeout(90000),cache:'no-store'});
