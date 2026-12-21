@@ -102,7 +102,8 @@ function validateCall(name,args){
  if(name==='search_contracts'&&!/^[A-Z][A-Z0-9. -]{0,14}$/.test(args.query||''))fail('IBKR_ARGUMENT_DENIED',400);
  for(const k of ['contract_id','underlying_contract_id'])if(Object.hasOwn(args,k)&&(!Number.isSafeInteger(args[k])||args[k]<=0))fail('IBKR_ARGUMENT_DENIED',400);
  if(name==='get_price_history'){
-  if(!['STK','FUT','FOP','OPT'].includes(args.security_type)||args.outside_rth!==false||!['ONE_DAY','ONE_MIN'].includes(args.step)||Boolean(args.period)===Boolean(args.step_count))fail('IBKR_ARGUMENT_DENIED',400);
+  if(!['STK','FUT','FOP','OPT'].includes(args.security_type)||args.outside_rth!==false||!['ONE_DAY','ONE_MIN','ONE_HOUR'].includes(args.step)||Boolean(args.period)===Boolean(args.step_count))fail('IBKR_ARGUMENT_DENIED',400);
+  if(args.step==='ONE_HOUR'&&(args.security_type!=='STK'||args.exchange!=='SMART'||!args.contract_id||args.period!==undefined||args.step_count!==1500||args.include_corporate_actions!==undefined))fail('IBKR_ARGUMENT_DENIED',400);
   if(args.step_count!==undefined&&(!Number.isSafeInteger(args.step_count)||args.step_count<1||args.step_count>2000))fail('IBKR_ARGUMENT_DENIED',400);
  }
  if(name==='get_price_snapshot'){

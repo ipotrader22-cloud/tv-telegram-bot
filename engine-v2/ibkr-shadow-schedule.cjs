@@ -2,7 +2,10 @@
 const {DATE,measurePortfolio}=require('./ibkr-shadow-session.cjs');
 const {collectionReceipt}=require('./ibkr-market-data.cjs');
 const {fail,safeCode}=require('./ibkr-mcp-client.cjs');
-const {plan,due}=require('./ibkr-shadow-plan.cjs');
+const {recoverHistory}=require('./ibkr-history-recovery.cjs');
+const {createWatchdog}=require('./ibkr-shadow-watchdog.cjs');
+const {plan,due,PRIOR}=require('./ibkr-shadow-plan.cjs');
+const {aggregateBatchReceipts}=require('./ibkr-coverage-batches.cjs');
 const {runAudit,reasons}=require('./ibkr-history-audit.cjs');
 const {createProviderHealth}=require('./ibkr-provider-health.cjs');
 
@@ -42,7 +45,7 @@ function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>fal
   running=true;
   const started=now(),initial=client.metrics();
   const receipt={slot,phase,revision,startedAt:new Date(started).toISOString(),status:'BLOCKED',orders:false,financialWriter:false,productionProvider:false};
-  let report=true;
+  let report=true,claimed=false;
   function guard(){
    if(cancelled||now()>=end)fail('IBKR_SHADOW_WINDOW_CLOSED');
   }
@@ -53,6 +56,7 @@ function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>fal
    }
    seen.add(slot);
    if(!await store.claimTest(slot)){report=false;return;}
+   claimed=true;
    guard();
    if(collector.running()||equityQuotes?.running()||busy())fail('IBKR_COLLECTION_BUSY');
    emit('START',{phase,slot,revision});
@@ -92,13 +96,15 @@ function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>fal
     receipt.sample=sampleSummary(r);
     if(r.universe?.rows)receipt.dailyReasons=reasons(r.universe.rows);
     if(r.status!=='MEASURED')fail('IBKR_SHADOW_SAMPLE_BLOCKED');
+    if(phase==='history'&&r.universe?.rows)
+     receipt.recovery=await recoverHistory({rows:r.universe.rows,collector,client,now,guard,end});
    }
    guard();
    receipt.status=receipt.portfolio?.status??'MEASURED';
    if(receipt.status==='MEASURED'&&receipt.quotes?.missing)receipt.status='DEGRADED';
   }catch(e){receipt.reason=safeCode(e);}
   finally{
-   running=false;
+   // Keep access serialized until the completion marker has settled.
    if(phase==='assessment'||cancelled)captured.clear();
    if(report){
     receipt.durationMs=now()-started;
@@ -106,24 +112,46 @@ function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>fal
     for(const key of ['requests','rateLimited','retries','sessionResets'])receipt[key]=final[key]-initial[key];
     receipt.renewals=tokens.status().renewals;
     emit('RESULT',receipt);
+    if(claimed&&store.finishTest){
+     try{if(!await store.finishTest(slot,receipt.status==='MEASURED'))throw Error();}
+     catch{emit('ALERT',{gate:'MARKER',state:'UNCONFIRMED',slot});}
+    }
    }
+   running=false;
   }
  }
  return {tick,running:()=>running,cancel:()=>{cancelled=true;captured.clear();}};
 }
 function startShadowSchedule({env,collector,tokens,client,store,equityQuotes,busy}){
- if(env.RENDER_SERVICE_ID!=='srv-dc2fh66k1f9s73fr7n4g'||!store||!/^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT??'')||Date.now()>=plan.at(-1).end)return;
+ if(env.RENDER_SERVICE_ID!=='srv-dc2fh66k1f9s73fr7n4g'||!store||!/^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT??''))return;
  const emit=(kind,payload)=>console.info(kind==='COLLECTION'?'IBKR_MARKET_DATA_RECEIPT':'IBKR_SHADOW_'+kind,JSON.stringify(payload));
  const health=createProviderHealth({tokens,emit});
+ const batches=[];
  const runner=createSchedule({store,collector,tokens,client,equityQuotes,busy,revision:env.RENDER_GIT_COMMIT,
-  emit:(kind,value)=>{emit(kind,value);if(kind==='RESULT')health.observe(value);}});
+  emit:(kind,value)=>{
+   emit(kind,value);
+   if(kind==='RESULT')health.observe(value);
+   if(kind==='COLLECTION'&&value.mode==='batch'){
+    batches.push(value);
+    if(batches.length===8){
+     try{
+      const totals=aggregateBatchReceipts(batches);
+      if(totals.commit!==env.RENDER_GIT_COMMIT||totals.through!==PRIOR||totals.minuteThrough!==PRIOR)throw Error();
+      emit('UNIVERSE',totals);
+     }catch{emit('ALERT',{gate:'BATCH',state:'INVALID_SET'});}
+    }
+   }
+  }});
+ const watchdog=createWatchdog({store,emit});
  const run=()=>{
-  if(Date.now()>=plan.at(-1).end){clearInterval(timer);return;}
   health.check();
+  watchdog.check().catch(()=>console.warn('IBKR_SHADOW_WATCHDOG_BLOCKED'));
+  if(Date.now()>=plan.at(-1).end)return;
   runner.tick().catch(()=>console.warn('IBKR_SHADOW_TICK_BLOCKED'));
  };
  const timer=setInterval(run,3000);timer.unref();
- console.info('IBKR_SHADOW_ARMED',DATE,plan.length);
+ console.info('IBKR_SHADOW_MONITOR_STARTED');
+ if(Date.now()<plan.at(-1).end)console.info('IBKR_SHADOW_ARMED',DATE,plan.length);
  run();
  return runner;
 }

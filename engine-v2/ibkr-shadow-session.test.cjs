@@ -9,7 +9,7 @@ const {aggregateBatchReceipts}=require('./ibkr-coverage-batches.cjs');
 function minutes(day,count,open='14:30'){
  return Array.from({length:count},(_,i)=>new Date(Date.parse(day+'T'+open+':00Z')+i*60000).toISOString());
 }
-const priorDay=minutes('2026-12-14',390),tradingDay=minutes(DATE,31);
+const priorDay=minutes('2026-12-21',390),tradingDay=minutes(DATE,31);
 function bars(time,at=DATE+'T15:00:00Z'){
  const raw={time,source:'Last',chart_step:60};
  for(const k of ['open','close','high','low','volume'])raw[k]=time.map(()=>100);
@@ -20,8 +20,8 @@ test('Tuesday 10:00 selects exactly the 30 completed same-day minutes, keeping d
  assert.equal(h.through,DATE);assert.equal(h.completedBars,30);assert.equal(h.openingPresent,true);
  assert.equal(h.incompleteExcluded,1);assert.equal(h.status,'PASS');assert.equal(h.engineReady,false);
  assert.deepEqual(h.rows.map(b=>b.start),tradingDay.slice(0,30));
- const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-14',aaplIntraday:h},{});
- assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-14');
+ const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-21',aaplIntraday:h},{});
+ assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-21');
  const old=bars(priorDay);assert.equal(old.status,'INCOMPLETE');assert.equal(old.missingCount,30);assert.equal(old.completedBars,0);
 });
 test('first minute pending, missing opening and gaps cannot pass as live continuity',()=>{
@@ -31,8 +31,8 @@ test('first minute pending, missing opening and gaps cannot pass as live continu
  assert.equal(bars(raw,DATE+'T14:31:00Z').completedBars,1);
  assert.deepEqual(bars(tradingDay.slice(1)).missing,[570]);
  assert.deepEqual(bars(tradingDay.filter((_,i)=>i!==14)).missing,[584]);
- assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-14');
- assert.equal(bars(priorDay,'2026-12-14T22:15:00Z').through,'2026-12-14');
+ assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-21');
+ assert.equal(bars(priorDay,'2026-12-21T22:15:00Z').through,'2026-12-21');
 });
 test('DST and early close use actual exchange boundaries',()=>{
  const july=bars(minutes('2026-07-06',30,'13:30'),'2026-07-06T14:00:00Z');
@@ -48,9 +48,9 @@ test('cannot pool premarket and regular session receipts',()=>{
 });
 const held=['AAPL','MSFT','NVDA','GOOG','AMZN','TSLA','META','PG','LYV','AMT'];
 function snapshot(review=false){
- return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-14',
+ return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-21',
   active_count:held.length,active_portfolio:held.map(ticker=>({ticker})),candidates:[{ticker:'DIS'}],
-  research_session_date:'2026-12-14',decision_at:DATE+'T15:01:00Z',
+  research_session_date:'2026-12-21',decision_at:DATE+'T15:01:00Z',
   quote_times:held.map(ticker=>({ticker,provider:'GOOGLEFINANCE',price:100,timestamp:DATE+'T14:58:12Z'}))};
 }
 const collector={

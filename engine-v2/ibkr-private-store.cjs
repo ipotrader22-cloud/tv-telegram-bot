@@ -52,12 +52,15 @@ function privateStore(url,{connect=net.createConnection}={}){
    });
   }).catch(()=>{throw unavailable();});
  }
+ function marker(slot){
+  if(!Number.isInteger(slot)||slot<0||(!plan[slot]&&slot!==audit.slot))fail('IBKR_SLOT_INVALID');
+  return 'vixale:probe:shadow:'+DATE.replaceAll('-','')+':'+slot;
+ }
  return {
-  // A marker contains only the digit 1. No authorization or market data.
-  claimTest:slot=>{
-   if(!Number.isInteger(slot)||slot<0||(!plan[slot]&&slot!==audit.slot))fail('IBKR_SLOT_INVALID');
-   return execute(['EVAL',CAS,'1','vixale:probe:shadow:'+DATE.replaceAll('-','')+':'+slot,'','1']);
-  },
+  // 1 claimed, 2 measured, 3 exception. No portfolio, prices or credentials.
+  claimTest:slot=>execute(['EVAL',CAS,'1',marker(slot),'','1']),
+  finishTest:(slot,measured)=>execute(['EVAL',CAS,'1',marker(slot),'1',measured===true?'2':'3']),
+  testState:slot=>execute(['GET',marker(slot)]),
   read:()=>execute(['GET',KEY]),
   swap:(before,after)=>execute(['EVAL',CAS,'1',KEY,before??'',after??'']),
   erase:()=>execute(['DEL',KEY])
