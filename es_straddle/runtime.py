@@ -74,6 +74,8 @@ class StatusPublisher:
                  'pid': os.getpid(), 'phase': phase,
                  'mode': 'PAPER_TRAINING' if training_enabled(args) else 'PAPER_EXECUTION',
                  'paper_only': True, 'live_trading_allowed': False,
+                 'auto_rollover': getattr(args, 'auto_rollover', False),
+                 'session_underlying_id': engine.plan.underlying_id if engine else None,
                  'history_visibility_verified': args.history_all_clients_verified,
                  'acceptance_pending': training_enabled(args),
                  'connected': bool(broker and broker.ib.isConnected() and broker.continuous),

@@ -1,5 +1,15 @@
 ## ADR — ES Straddle Machine isolated TWS paper candidate (November 16, 2026)
 
+December 21, 2026 amendment for the isolated paper executor. Enable
+`auto_rollover` to select each new PM option's quarterly delivery from TWS
+before requesting its ATM reference. Match the earliest eligible PM expiration
+to the nearest ES future still outstanding at 16:00 ET. A same-day quarterly
+morning expiration is excluded. The configured conId remains a stable recovery
+anchor. Reconnects requalify only the journaled legs and delivery. No open
+position is rolled. Paper permissions, entry window, sizing, pricing, exits
+and pending acceptance gates are unchanged. See
+[ES operation and rollback](ES_STRADDLE_TWS_PAPER.md#automatic-quarterly-delivery-selection-december-21-2026).
+
 Handbook update required: YES. Owner specified ten ATM ES short straddles at
 20:20 ET, unchanged initial midpoint, next listed verified 16:00 ET PM expiry,
 13.5% premium capture rounded UP to .25, Mayday at 1.65 times actual entry

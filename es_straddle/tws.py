@@ -17,6 +17,7 @@ from .recovery import (RecoveryError, process_lock, new_record, load_record,
                        recovered_order, matches_order, combo_contract_ids, require_downloaded_history)
 from .runtime import (training_enabled, history_policy_allowed, validate_execution_mode,
                       StatusPublisher, configure_logging, paused)
+from .rollover import delivery_windows
 
 def now():
     return datetime.now(timezone.utc)
@@ -150,6 +151,7 @@ class TWS:
         self.call = self.put = None
         self.ib.pendingTickersEvent += self.ticks
         self.underlying_id = args.underlying_id
+        self.auto_rollover = getattr(args, 'auto_rollover', False)
         self.combo_tick = decimal(args.combo_tick)
         if self.combo_tick <= 0:
             raise ValueError("Positive verified combo tick required")
@@ -255,16 +257,43 @@ class TWS:
         except ValueError:
             return None
 
-    def select(self, clock):
-        self.selection_report = {}
-        Contract = self.Contract
-        under = self.ib.reqContractDetails(Contract(conId=self.underlying_id, exchange="CME"))
-        if len(under) != 1:
+    def _deliveries(self, entry_day):
+        if getattr(self, 'auto_rollover', False):
+            query = self.Contract(symbol='ES', secType='FUT', exchange='CME',
+                                  tradingClass='ES', currency='USD', multiplier='50')
+            yield from delivery_windows(self.ib.reqContractDetails(query), entry_day)
+            return
+        under = self.ib.reqContractDetails(self.Contract(conId=self.underlying_id, exchange="CME"))
+        if len(under) != 1 or under[0].contract.conId != self.underlying_id:
             raise ValueError("Underlying conId is ambiguous")
         future = under[0].contract
         if (future.secType != "FUT" or future.symbol != "ES"
                 or future.currency != "USD" or future.multiplier != "50"):
             raise ValueError("Underlying must be CME ES ($50 multiplier), not MES")
+        yield future, None
+
+    def _pair(self, clock, entry, future, dates):
+        Contract = self.Contract
+        self.selection_report.update(underlying_id=future.conId, future=future.localSymbol,
+                                     future_expiry=future.lastTradeDateOrContractMonth,
+                                     stage='option_chains')
+        chains = self.ib.reqSecDefOptParams("ES", "CME", "FUT", future.conId)
+        if not chains:
+            raise ValueError('Missing ES option chains')
+        eligible = []
+        for chain in chains:
+            if int(chain.underlyingConId) != future.conId or chain.multiplier != "50":
+                continue
+            if dates is not None and chain.exchange != 'CME':
+                continue
+            for expiry in chain.expirations:
+                day = datetime.strptime(expiry, "%Y%m%d").date()
+                if (0 < (day - entry.date()).days <= 4 and day.weekday() < 5
+                        and (dates is None or expiry in dates)):
+                    eligible.append((expiry, chain))
+        if not eligible:
+            return None
+        self.selection_report['stage'] = 'future_quote'
         ticks = self.ib.reqTickers(future)
         if len(ticks) != 1 or ticks[0].marketDataType != 1:
             raise ValueError("Live ES bid/ask required")
@@ -275,20 +304,12 @@ class TWS:
         if not 0 < bid <= ask:
             raise ValueError("Invalid ES quote")
         reference = (bid + ask) / 2
-        chains = self.ib.reqSecDefOptParams("ES", "CME", "FUT", future.conId)
-        entry = clock.astimezone(ET).replace(hour=20, minute=20, second=0, microsecond=0)
         choices = []
-        for chain in chains:
-            if int(chain.underlyingConId) != future.conId or chain.multiplier != "50":
-                continue
-            for expiry in chain.expirations:
-                day = datetime.strptime(expiry, "%Y%m%d").date()
-                if 0 < (day - entry.date()).days <= 4 and day.weekday() < 5:
-                    strike = min(chain.strikes, key=lambda x: (abs(decimal(x)-reference), x))
-                    choices.append((expiry, abs(decimal(strike)-reference),
-                                    decimal(strike), chain.tradingClass))
-        if not choices:
-            raise ValueError("No upcoming ES option expiry")
+        self.selection_report['stage'] = 'option_contracts'
+        for expiry, chain in eligible:
+            strike = min(chain.strikes, key=lambda x: (abs(decimal(x)-reference), x))
+            choices.append((expiry, abs(decimal(strike)-reference),
+                            decimal(strike), chain.tradingClass))
         candidates = sorted(set(choices))
         valid = []
         for expiry, distance, strike, trading_class in candidates:
@@ -301,13 +322,23 @@ class TWS:
                                 strike=float(strike), lastTradeDateOrContractMonth=expiry,
                                 tradingClass=trading_class)
                 found = self.ib.reqContractDetails(spec)
+                if dates is not None and len(found) > 1:
+                    raise ValueError('Ambiguous ES option contract')
                 if len(found) != 1:
                     break
                 detail = found[0]
-                if (detail.underConId != future.conId or
-                        detail.realExpirationDate != expiry or
-                        detail.contract.secType != "FOP"):
+                c = detail.contract
+                if (detail.underConId != future.conId or detail.realExpirationDate != expiry
+                        or c.secType != 'FOP'):
+                    if dates is not None:
+                        raise ValueError('Unverified ES option delivery or expiry')
                     break
+                if dates is not None and (
+                        c.symbol != 'ES' or c.exchange != 'CME' or c.currency != 'USD'
+                        or c.multiplier != '50' or c.right != right or c.conId <= 0
+                        or c.tradingClass != trading_class or decimal(c.strike) != strike
+                        or c.lastTradeDateOrContractMonth != expiry):
+                    raise ValueError('ES option contract differs from request')
                 try:
                     expiry_at = expiry_time(detail, self.expiry_zone)
                     hours = intervals(detail.tradingHours, ZoneInfo(detail.timeZoneId))
@@ -319,11 +350,25 @@ class TWS:
             if len(details) == 2 and details[0][1] == details[1][1]:
                 valid.append((strike, details))
         if not valid:
-            raise ValueError("No exact paired PM-expiry contracts with an open IB session")
+            return None
         valid.sort(key=lambda x: (abs(x[0] - reference), x[0]))
         if len(valid) > 1 and valid[0][0] == valid[1][0]:
             raise ValueError("Ambiguous PM trading class")
-        strike, pair = valid[0]
+        return valid[0]
+
+    def select(self, clock):
+        self.selection_report = {'auto_rollover': getattr(self, 'auto_rollover', False),
+                                 'stage': 'futures_list'}
+        Contract = self.Contract
+        entry = clock.astimezone(ET).replace(hour=20, minute=20, second=0, microsecond=0)
+        for future, dates in self._deliveries(entry.date()):
+            result = self._pair(clock, entry, future, dates)
+            if result is not None:
+                strike, pair = result
+                break
+        else:
+            raise ValueError("No exact paired PM-expiry contracts with an open IB session")
+        self.selection_report['stage'] = 'option_quotes'
         self.quotes.clear()
         self.quote_history.clear()
         self.call, self.put = (x[0].contract for x in pair)
@@ -347,17 +392,18 @@ class TWS:
             raise ValueError("Fresh two-sided real-time option quotes unavailable")
         # Round the initial midpoint once on the verified combo grid; no chasing.
         raw_midpoint = (sum(q.bid for q in quotes) + sum(q.ask for q in quotes)) / 2
-        self.selection_report = {'strike': str(strike), 'call_id': self.call.conId,
-                                 'put_id': self.put.conId, 'expiry': self.expiry.isoformat(),
-                                 'exact_midpoint': str(raw_midpoint), 'real_time_quotes': True,
-                                 'configured_combo_tick': str(self.combo_tick),
-                                 'entry_tick_source': 'IBKR_CME_MARKET_RULE',
-                                 'market_rules': [{'low_edge': str(decimal(r.lowEdge)),
-                                                   'increment': str(decimal(r.increment))}
-                                                  for r in self.market_rules],
-                                 'combined_bid': str(sum(q.bid for q in quotes)),
-                                 'combined_ask': str(sum(q.ask for q in quotes)),
-                                 'observed_at_utc': now().isoformat()}
+        self.selection_report.update({
+            'strike': str(strike), 'call_id': self.call.conId,
+            'put_id': self.put.conId, 'expiry': self.expiry.isoformat(),
+            'exact_midpoint': str(raw_midpoint), 'real_time_quotes': True,
+            'configured_combo_tick': str(self.combo_tick),
+            'entry_tick_source': 'IBKR_CME_MARKET_RULE',
+            'market_rules': [{'low_edge': str(decimal(r.lowEdge)),
+                              'increment': str(decimal(r.increment))}
+                             for r in self.market_rules],
+            'combined_bid': str(sum(q.bid for q in quotes)),
+            'combined_ask': str(sum(q.ask for q in quotes)),
+            'observed_at_utc': now().isoformat()})
         price, entry_tick = market_midpoint(sum(q.bid for q in quotes), sum(q.ask for q in quotes),
                                           self.market_rules)
         self.selection_report.update(entry_limit=str(price), entry_tick=str(entry_tick),
@@ -366,6 +412,7 @@ class TWS:
         plan = Plan(entry.date().isoformat(), entry, self.expiry,
                     self.call.conId, self.put.conId, future.conId, strike, price, entry_tick)
         plan.validate(now())
+        self.selection_report['stage'] = 'selected'
         return plan
 
     def snapshot(self, engine):
@@ -556,7 +603,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, help='Private local JSON defaults; never committed')
     parser.add_argument("--account", help="Exact DU paper account; never committed")
-    parser.add_argument("--underlying-id", type=int, help="Verified current ES futures conId")
+    parser.add_argument("--underlying-id", type=int, help="Verified ES conId (configuration anchor in auto mode)")
+    parser.add_argument("--auto-rollover", action="store_true",
+                        help="Resolve the ES delivery for each new PM option expiry from TWS")
     parser.add_argument("--combo-tick", help="Legacy installation tick hint; entry uses the current broker market-rule band")
     parser.add_argument("--port", type=int, default=7497)
     parser.add_argument("--client-id", type=int, default=1820)
@@ -574,12 +623,14 @@ def main():
     initial, _ = parser.parse_known_args()
     if initial.config:
         defaults = json.loads(initial.config.read_text(encoding='utf-8'))
-        allowed = {'account', 'underlying_id', 'combo_tick', 'port', 'client_id',
+        allowed = {'account', 'underlying_id', 'auto_rollover', 'combo_tick', 'port', 'client_id',
                    'state_dir', 'expiry_timezone', 'history_timezone', 'history_days'}
         if set(defaults) - allowed:
             parser.error('Unknown config field; paper execution must be an explicit CLI flag')
         parser.set_defaults(**defaults)
     args = parser.parse_args()
+    if type(args.auto_rollover) is not bool:
+        parser.error('auto_rollover must be a JSON boolean')
     if any(getattr(args, k) is None for k in ('account', 'underlying_id', 'combo_tick', 'state_dir')):
         parser.error('account, underlying-id, verified combo-tick and state-dir are required')
     args.state_dir = Path(args.state_dir)
@@ -647,6 +698,9 @@ def run(args, status=None):
                 broker.record = record
             snapshot = broker.snapshot(engine)
             print(json.dumps({"preflight_only": True, "strike": str(plan.strike),
+                              "underlying_id": plan.underlying_id,
+                              "auto_rollover": getattr(args, 'auto_rollover', False),
+                              "future": getattr(broker, 'selection_report', {}).get('future'),
                               "call_id": plan.call_id, "put_id": plan.put_id,
                               "expiry": plan.expiry_at.isoformat(),
                               "midpoint": str(plan.entry_limit),
@@ -682,13 +736,15 @@ def run(args, status=None):
                     try:
                         plan = broker.select(now())
                     except (ValueError, TimeoutError) as exc:
+                        reason = str(exc) or type(exc).__name__ + ' at ' + getattr(
+                            broker, 'selection_report', {}).get('stage', 'selection')
                         save(path, {'state': {'done': True, 'outcome': 'SKIPPED_PREFLIGHT'},
                                     'error': type(exc).__name__,
-                                    'reason': str(exc).replace(args.account, '<paper-account>'),
+                                    'reason': reason.replace(args.account, '<paper-account>'),
                                     'observed_at_utc': now().isoformat(),
                                     'entry_selection': copy.deepcopy(getattr(broker, 'selection_report', {}))})
-                        print('Entry skipped: ' + str(exc), flush=True)
-                        status.publish('ENTRY_SKIPPED', broker, reason=str(exc), force=True)
+                        print('Entry skipped: ' + reason, flush=True)
+                        status.publish('ENTRY_SKIPPED', broker, reason=reason, force=True)
                         continue
                     engine = Engine(plan)
                     record = new_record(plan, engine, args, now())

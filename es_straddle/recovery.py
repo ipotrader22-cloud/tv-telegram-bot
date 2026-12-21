@@ -53,23 +53,28 @@ def decode_plan(value):
     return plan
 
 
-def identity(args):
-    return {k: getattr(args, k) for k in ('account', 'client_id', 'port', 'underlying_id')}
+def identity(args, selected_id=None):
+    value = {k: getattr(args, k) for k in ('account', 'client_id', 'port', 'underlying_id')}
+    if selected_id is not None and selected_id != args.underlying_id:
+        if getattr(args, 'auto_rollover', False) is not True:
+            raise RecoveryError('Recovered underlying differs from configuration')
+        value.update(rollover_anchor_id=args.underlying_id, underlying_id=selected_id)
+    return value
 
 
 def new_record(plan, engine, args, clock):
-    return {'version': 2, 'identity': identity(args), 'plan': encode_plan(plan),
+    return {'version': 2, 'identity': identity(args, plan.underlying_id), 'plan': encode_plan(plan),
             'state': copy.deepcopy(engine.state), 'orders': {},
             'coverage_through': clock.isoformat(), 'foreign_activity': False}
 
 
 def load_record(path, args, *, review_held=False):
     record = json.loads(path.read_text(encoding='utf-8'))
-    if record.get('version') != 2 or record.get('identity') != identity(args):
-        raise RecoveryError('Journal version/account/client/port/underlying mismatch; retain for review')
+    if record.get('version') != 2:
+        raise RecoveryError('Journal version mismatch; retain for review')
     plan = decode_plan(record['plan'])
-    if plan.underlying_id != args.underlying_id:
-        raise RecoveryError('Recovered underlying differs from configuration')
+    if record.get('identity') != identity(args, plan.underlying_id):
+        raise RecoveryError('Journal account/client/port/underlying mismatch; retain for review')
     if datetime.fromisoformat(record['coverage_through']).tzinfo is None:
         raise RecoveryError('Journal coverage timestamp is not timezone-aware')
     if record.get('foreign_activity') and not review_held:

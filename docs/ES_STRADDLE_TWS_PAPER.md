@@ -85,9 +85,35 @@ After supervised acceptance establishes manual/all-client execution visibility,
 launcher. Do not attest coverage from an empty response or a single day's sample.
 Start before 20:20 ET; keep running through exit and subsequent eligible nights.
 The local process owns timing; no ChatGPT scheduled trading task is installed.
-Friday/Saturday entries are skipped. Review the explicit underlying conId on
-futures rollover. An expired/wrong future must not be hidden by a continuous
-symbol. A PR, installation or --help does not log in, schedule or place orders.
+Friday/Saturday entries are skipped. A PR, installation or --help does not
+log in, schedule or place orders.
+
+### Automatic quarterly delivery selection (December 21, 2026)
+
+Pass `--auto-rollover` or set `"auto_rollover": true` in private JSON. Leave
+`underlying_id` unchanged as the installation identity. Without this option
+the executor still uses the fixed conId. The flag grants no trading permission.
+
+For each new selection, request actual CME ES quarterly futures from TWS.
+For a 16:00 ET option, use the nearest future expiring strictly after its date.
+Quarterly settlement is earlier that day. Use the exchange dates even on
+holiday weeks. The Monday volume roll does not decide option delivery. See
+[CME FAQ, question 8](https://www.cmegroup.com/trading/equity-index/weekly-eom-options-faq.html)
+and [IBKR option chains](https://www.interactivebrokers.com/docs/tws-api/doc/contracts/option-chains).
+
+Check candidate dates in order within the existing four-day window. Use each
+delivery's own live bid/ask for ATM, then verify both exact contracts, their
+underConId, PM expiry and trading hours. Never substitute a continuous future,
+guess a conId, or use a different quarter because of a quote failure. A missing
+or ambiguous valid pair still prevents entry. Read the resolved future and
+selection stage in the journal's entry_selection and the mode in status.json.
+
+Recovery uses the active journal's original delivery, legs and frozen prices.
+The configured anchor is also checked when the selected conId differs. To
+revert, pause new entries, let active sessions finish, reconcile positions and
+orders, and verify a current fixed ES conId before disabling the flag. Restore
+the prior package and manifest only with compatible config. Run the read-only
+preflight before resuming. Preserve all journals.
 
 Keep a persistent state directory outside the repository. Never run another
 copy with a different state directory to evade locks or ownership checks.
