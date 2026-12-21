@@ -1,5 +1,59 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## December 22, 2026 rehearsal
+
+December 15 recorded 29 of 54 slots through noon ET. A free instance can
+sleep, but the cause of the missing afternoon receipts was not established.
+Use the single isolated service and the existing private store. Always-on
+compute requires owner approval of its separate per-service charge.
+No change to production Google pricing, orders, financial data or secrets.
+
+Only December 22 admits automatic collection. Use the December 15 schedule
+below with December 21 as the prior session and December 18 for replay.
+The observer was checked on December 21 with ten holdings and five candidates.
+Always revalidate at runtime. Keep the 05:15 diagnostic separate from slots
+0-53. Stop new collection by 16:10 ET. Authentication checks continue every
+five minutes while running, with exception transitions in Render logs.
+During the rehearsal the watchdog checks read-only observer health every ten
+minutes from 09:25. A missing observer or a sleeping probe can still lose
+samples. Check Render logs independently after a restart. The probe makes
+no outbound notifications. A separate scheduled report must verify evidence.
+
+Reuse the dated seven-day cache markers. Atomic claim writes 1, compare
+and swap updates 1 to 2 for measured or 3 for exceptions. A nonempty marker
+always prevents replay. After each window plus 30 seconds check for missing,
+unfinished and exceptional markers, including after restarts for one day.
+No grant key changes or portfolio data in markers. Cache loss can still
+erase deduplication and require consent. Restart can repeat alerts. Compare
+by date, slot and gate. Never replay missing work or infer a successful
+observation from a marker alone.
+
+The eight raw batch receipts retain strict daily validation. The separate
+recovery experiment operates only on verified, pinned IBKR_HISTORY_OHLCV
+failures. Recheck the contract and request up to 1500 hourly SMART stock
+bars with outside_rth false. Validate ordered timestamps, price ranges,
+positive volume, all 210 consecutive completed sessions and a consistent
+hourly grid, including short sessions. Derive each day's first open, maximum
+high, minimum low, last close and summed volume from that source alone.
+Run the strict daily validator again. These aggregates are experimental.
+Provider volume units, hourly coverage and equivalence to official daily
+closes remain unverified. Never substitute or clamp fields in native bars.
+
+If reconstruction fails validation, check an independent Google chart
+series for the same identity and all 210 dates in groups of up to four.
+Stop hourly attempts after two consecutive request rejections within a batch.
+Reserve time for existing deadlines. Transport, authorization and rate
+failures must remain visible. Log only recovery counts, including unresolved
+and budget limits. Never mix provider bars, count a fallback as a native
+pass or pass experimental results to a strategy. The eight-batch summary
+is process-local. Use the original receipts if a restart splits the run.
+
+Rollback via a narrow revert on the IBKR branch and manual probe deploy
+or restore 8f65b0c75c3526941f350306a4dae175fa6bc922 on the probe alone.
+Verify SHA, startup, recovery and route protections. Preserve all grant and
+marker records. Stop the matching report if the experiment is cancelled.
+A tier change is separate from code rollback.
+
 ## December 15, 2026 shadow test and exception alerts
 
 This supersedes Monday's expired schedule only. Use the single staging

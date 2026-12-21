@@ -1,10 +1,10 @@
 'use strict';
 const {session,previousSession}=require('../scripts/swing-market-calendar');
 const {localET}=require('./market-data-adapter.cjs');
-const DATE='2026-12-15',PRIOR=previousSession(DATE);
+const DATE='2026-12-22',PRIOR=previousSession(DATE);
 // Fixed EST session. A changed calendar blocks the run rather than crossing the close.
 const day=session(DATE);
-if(!day.open||day.closeEt!=='16:00'||PRIOR!=='2026-12-14')throw Error('IBKR_SHADOW_DATE_INVALID');
+if(!day.open||day.closeEt!=='16:00'||PRIOR!=='2026-12-21')throw Error('IBKR_SHADOW_DATE_INVALID');
 const plan=[
  ...Array.from({length:8},(_,i)=>['history',480+i*10,600]),
  ['bell',570,65],['opening',571,225,10],['freshness',575,300],

@@ -1,3 +1,22 @@
+## December 22, 2026 - IBKR shadow run and ongoing health checks
+
+Handbook update required: YES. The [staging ADR](ADR_IBKR_MARKET_DATA_SERVICE.md#december-22-2026-rehearsal)
+supersedes the expired rehearsal. Google stays in production. Check the
+probe's own instance type separately from the workspace plan. Verify Live
+SHA, startup, IBKR_SHADOW_MONITOR_STARTED, IBKR_SHADOW_ARMED 2026-12-22 54,
+IBKR_SHADOW_HEALTH and successful vault rotation. Public health alone cannot
+confirm authorization. Use the owner session for interactive recovery only.
+
+On December 22 ET, review the separate 05:15 audit, 08:00-09:10 batch
+starts, 09:30 open through 15:57 samples and 16:02 final minute check.
+After 16:10 compare slots 0-53 with RESULT events, including missing slots.
+Use the UNIVERSE event or aggregateBatchReceipts on exactly eight matching
+December 21 completed-session receipts. Count native passes, hourly
+reconstructions and Google replacements separately. Check recovery costs in
+RESULT as the raw batch receipt precedes recovery. Inspect all 40 live
+selector samples separately from the close. A failed observation cannot
+certify a fill, publication, market-data entitlement or provider switch.
+
 ## December 15, 2026 — IBKR full-session rehearsal
 
 Handbook update required: YES. See the [schedule and recovery procedure](ADR_IBKR_MARKET_DATA_SERVICE.md#december-15-2026-shadow-test-and-exception-alerts).
