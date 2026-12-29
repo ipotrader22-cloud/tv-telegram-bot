@@ -89,6 +89,9 @@ if (!process.env.SWING_QA_INPUT) global.fetch = async (url,options) => {
    '<div class="JQ8Czd">1 hour ago</div><a href="https://example.com/fcx">'+
    '<div class="TQWIEd">FCX shareholder update</div></a></div><div class="VfPpkd">More</div>');
  }
+ // Keep chart outages and missing stories deterministic in the offline fixture.
+ if (/^https:\/\/(www\.google\.com\/finance\/|news\.google\.com\/rss\/|query1\.finance\.yahoo\.com\/)/.test(String(url)))
+  return new Response('',{status:503});
  return realFetch(url,options);
 };
 const command = require('../package.json').scripts.start;

@@ -19,7 +19,9 @@ vm.runInNewContext(fixtures + '\nthis.rows=fixtureRows();this.history=equityHist
   for (const [mode,id] of [['ENGINE2',ENGINE2_SPREADSHEET_ID],['LEGACY',SWING_LEADERS_SPREADSHEET_ID]]) {
    process.env.VIXALE_SWING_SOURCE=mode;
    const requests=[];
-   const service=createSwingLeadersService({getSheetsClient:async()=>({spreadsheets:{values:{get:async request=>{
+   const service=createSwingLeadersService({chartValuationProvider:async()=>null,
+    fallbackValuationProvider:async()=>null,newsLoader:async()=>[],
+    getSheetsClient:async()=>({spreadsheets:{values:{get:async request=>{
     requests.push(request);
     return {data:{values:request.range.includes('Equity History')?context.history:context.rows}};
    }}}})});
