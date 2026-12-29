@@ -5,6 +5,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { isSmioRsiPayload } = require('./lib/smio-rsi-gate');
+const { websiteSystemLabel } = require('./lib/website-system-label');
 const { validateSmioSignal, validSmioCallback, blockedSmio } = require('./lib/smio-demo-contract');
 const {
   createBrokerEodCallbackRegistry,
@@ -5278,7 +5279,7 @@ function parseOpenPositionRow(row) {
   return {
     trade_id: row[0] || '',
     open_time: row[1] || '',
-    system: strategyFamilyLabelForPosition(rawOpen, stop),
+    system: websiteSystemLabel(strategyFamilyLabelForPosition(rawOpen, stop)),
     symbol: row[2] || '',
     side,
     status: row[4] || '',
@@ -5308,7 +5309,7 @@ function parsePendingRow(row) {
   return {
     trade_id: row[0] || '',
     timestamp: row[1] || '',
-    system: strategyFamilyLabelForPosition(raw, cleanNumber(row[8])),
+    system: websiteSystemLabel(strategyFamilyLabelForPosition(raw, cleanNumber(row[8]))),
     symbol: row[2] || '',
     side,
     status: row[4] || '',
@@ -5476,7 +5477,7 @@ function parseClosedTradeRow(row) {
 
   return {
     ...baseRow,
-    system: strategyFamilyLabelFromRaw(rawOpen, rawClose, event, row[0]) || inferClosedTradeSystemLabel(baseRow) || '',
+    system: websiteSystemLabel(strategyFamilyLabelFromRaw(rawOpen, rawClose, event, row[0]) || inferClosedTradeSystemLabel(baseRow) || ''),
   };
 }
 
@@ -5588,7 +5589,7 @@ async function getDashboardData() {
 
       return {
         ...row,
-        system: metadata.system || row.system || '',
+        system: websiteSystemLabel(metadata.system || row.system || ''),
         raw_open: metadata.raw_open || row.raw_open || '',
         raw_close: metadata.raw_close || row.raw_close || '',
         setup_id: metadata.setup_id || '',
@@ -9841,7 +9842,7 @@ function renderDashboardHtml(data, locale = 'en') {
 
   const closedRows = data.recent_closed_trades.map(row => `
     <tr>
-      <td>${escapeHtml(row.system || inferClosedTradeSystemLabel(row) || '—')}</td>
+      <td>${escapeHtml(websiteSystemLabel(row.system || inferClosedTradeSystemLabel(row) || '—'))}</td>
       <td class="ticker">${escapeHtml(displayTradeId(row))}</td>
       <td class="${moneyClass(row.result)}">${renderMoney(row.result)}</td>
       <td class="ticker">${escapeHtml(row.symbol)}</td>
