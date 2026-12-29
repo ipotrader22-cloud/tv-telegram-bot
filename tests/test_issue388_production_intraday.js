@@ -112,6 +112,54 @@ test('reader batches quotes and caches bounded access; unknown/failing evidence 
  assert.equal(after.data.active_unrealized_model_pnl,null);
  assert.equal(base.data.active_portfolio[0].current_price,'$322.02');
 });
+test('Engine 2 reads prototype-based Sheets grid and calls Yahoo only for a missing mark',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('./test_swing_leaders'),'utf8');
+ const ctx={...swing};
+ vm.runInNewContext(source.slice(source.indexOf('function fixtureRows()'),source.indexOf('function deepClone'))+
+  '\nthis.rows=fixtureRows();this.history=equityHistoryRows();',ctx);
+ let reads=0;
+ const calls=[];
+ class SheetsResource {
+  constructor(){
+   this.values={get:async({range})=>({data:{values:range.includes('Equity History')?ctx.history:ctx.rows}})};
+  }
+  async get(){
+   reads++;
+   const d=grid(),rows=d.data.sheets[0].data[0].rowData;
+   rows[1].values[0].effectiveValue.stringValue='NYSE:FCX';
+   rows[1].values[1].effectiveValue.numberValue=79;
+   rows.pop();
+   return d;
+  }
+ }
+ const client={spreadsheets:new SheetsResource()};
+ const service=swing.createSwingLeadersService({spreadsheetId:valuation.ENGINE2_ID,
+  getSheetsClient:async()=>client,valuationClock:()=>at,newsLoader:async()=>[],
+  chartValuationProvider:async({ticker})=>{calls.push('chart:'+ticker);throw Error('chart down')},
+  fallbackValuationProvider:async args=>{
+   calls.push('fallback:'+args.ticker);
+   return valuation.yahooMinuteQuote({...args,fetcher:async()=>Response.json({chart:{result:[{
+    meta:{symbol:'TVTX',exchangeName:'NMS',currency:'USD'},timestamp:[at.getTime()/1000-60],
+    indicators:{quote:[{close:[67],volume:[20]}]}
+   }]}})});
+  }});
+ const {data}=await service.getSnapshot();
+ await service.getSnapshot();
+ assert.equal(reads,1);
+ assert.deepEqual(calls,['chart:TVTX','fallback:TVTX']);
+ assert.deepEqual(data.active_portfolio.map(p=>p.quote_source),['GOOGLEFINANCE','YAHOO_CHART_1M']);
+ assert.equal(data.valuation_coverage,2);
+ assert.equal(data.active_unrealized_model_pnl,Math.round(1e6*(79/76.66+67/65.71-2))/100);
+ assert.equal(data.active_portfolio[1].morning_reference_price,'$67.52');
+});
+test('Yahoo last tick between minute boundaries cannot be used as a completed bar',async()=>{
+ const fetcher=async()=>Response.json({chart:{result:[{
+  meta:{symbol:'TKO',exchangeName:'NYQ',currency:'USD'},timestamp:[at.getTime()/1000-75],
+  indicators:{quote:[{close:[222],volume:[20]}]}
+ }]}});
+ assert.equal(await valuation.yahooMinuteQuote({ticker:'TKO',exchange:'NYSE',now:at,fetcher}),null);
+});
 test('legacy/explicit different source stays unchanged',()=>{
  const legacy=swing.createSwingLeadersService({getSheetsClient:async()=>({}),spreadsheetId:core.SWING_LEADERS_SPREADSHEET_ID,serviceClock:()=>at});
  assert.equal(typeof legacy.getSnapshot,'function');
@@ -220,7 +268,7 @@ test('chart recovery selects final completed RTH minute, excludes after hours an
 test('cold restart uses chart when Sheets fails; next opening never reuses prior close',async()=>{
  let now=new Date('2026-11-12T00:10:00Z'),calls=0;
  const decorate=valuation.createIntradayValuation({getSheetsClient:async()=>{throw Error('Sheets unavailable')},
-  clock:()=>now,logger:{info(){}},chart:async({ticker})=>{calls++;return quote(ticker,330,'2026-11-11T21:00:00Z','COMPLETED_MINUTE_BAR_CLOSE')}});
+  clock:()=>now,logger:{info(){}},fallback:async()=>null,chart:async({ticker})=>{calls++;return quote(ticker,330,'2026-11-11T21:00:00Z','COMPLETED_MINUTE_BAR_CLOSE')}});
  const base={available:true,data:feed()};
  const out=(await decorate(base)).data;
  assert.equal(out.valuation_coverage,2);assert.equal(calls,2);
@@ -241,7 +289,7 @@ test('closing bell retains eligible confirmed marks if both providers temporaril
   row.values[2].effectiveValue.stringValue='2026-11-11 15:59:00';
  const decorate=valuation.createIntradayValuation({clock:()=>now,logger:{info(){}},
   getSheetsClient:async()=>{if(fail)throw Error('temporary');return {spreadsheets:{get:async()=>d}}},
-  chart:async()=>null});
+  chart:async()=>null,fallback:async()=>null});
  const base={available:true,data:feed()};
  assert.equal((await decorate(base)).data.valuation_coverage,2);
  fail=true;now=new Date('2026-11-11T21:00:00Z');

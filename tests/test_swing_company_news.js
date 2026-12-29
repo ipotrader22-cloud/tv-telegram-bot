@@ -259,6 +259,25 @@ test('wrong listing and verification pages are unavailable, never empty news or 
   assert.equal(calls,2);
  }
 });
+test('Finance transport failure uses independent exact listing for Google News without following redirects',async()=>{
+ const seen=[];
+ const fetcher=async(url,options)=>{
+  seen.push(url);
+  assert.equal(options.redirect,'error');
+  if(url.includes('/finance/'))throw new TypeError('fetch failed');
+  assert.equal(new URL(url).hostname,'news.google.com');
+  assert.equal(new URL(url).searchParams.get('q'),'"SBA Communications" SBAC stock');
+  return new Response('<rss>'+rssItem('SBA Communications announces results','Wed, 11 Nov 2026 18:15:00 GMT')+'</rss>');
+ };
+ const args={ticker:'SBAC',exchange:'NASDAQ',now,sessionDate:'2026-11-11',fetcher};
+ const [article]=await news.collectWithFallback(args);
+ assert.equal(article.news_provider,'GOOGLE_NEWS_RSS');
+ assert.equal(article.news_is_older,false);
+ assert.equal(seen.length,2);
+ await assert.rejects(news.collectWithFallback({...args,exchange:'NYSE'}),/fetch failed/);
+ assert.equal(seen.length,3);
+ await assert.rejects(news.collectWithFallback({...args,fetcher:async()=>new Response('',{status:503})}),/HTTP_FAILED/);
+});
 test('distinguish empty verified results from unavailable RSS and keep earlier Finance articles',async()=>{
  const load=(cards,rss)=>news.collectWithFallback({ticker:'AIZ',exchange:'NYSE',now,sessionDate:'2026-11-11',
   fetcher:async url=>url.includes('/finance/')?new Response(page(cards)):rss});
