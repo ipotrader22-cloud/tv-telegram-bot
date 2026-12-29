@@ -105,6 +105,24 @@ function verifyTelegramExitPresentation() {
 }
 verifyTelegramExitPresentation();
 
+function verifyWebsiteSystemPresentation() {
+  const { websiteSystemLabel } = require('../lib/website-system-label');
+  const raw = JSON.stringify({ system_id: 'TRADING_LAB_SMIO_RSI_PAPER' });
+  const position = api.parseOpenPositionRow(['id', 'date', 'APA', 'LONG', 'OPEN', 100, 10, 110, 0, 105, 50, raw]);
+  assert.strictEqual(position.system, 'SMIO');
+  assert.strictEqual(position.raw_open, raw);
+  const pending = api.parsePendingRow(['id', 'date', 'APA', 'LONG', 'PENDING', 100, 10, 110, 0, raw]);
+  assert.strictEqual(pending.system, 'SMIO');
+  assert.strictEqual(api.buildWorkingExitOrders([position])[0].system, 'SMIO');
+  assert.strictEqual(websiteSystemLabel('SMIO_RSI Demo'), 'SMIO');
+  assert.strictEqual(websiteSystemLabel(' SMIO_RSI Demo '), 'SMIO');
+  for (const label of ['SMIO', 'SMIO_RSI_RESEARCH', 'Vixale Prime', 'Vixale Edge', '']) {
+    assert.strictEqual(websiteSystemLabel(label), label);
+  }
+}
+verifyWebsiteSystemPresentation();
+
+
 
 (async () => {
   for (const side of ['LONG', 'SHORT']) for (const mode of ['ATR', 'RSI_80_20', 'FirstOfEither']) {
