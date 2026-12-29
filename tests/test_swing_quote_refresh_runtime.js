@@ -31,6 +31,7 @@ for(const lang of ['en','ru'])test(lang+' rendered script executes startup, inte
    return {ok:!failed,json:async()=>payload}}};
  new vm.Script(script).runInNewContext(context);await flush();
  assert.equal(requests,1);assert.equal(typeof tick,'function');
+ assert.match(notice.textContent,lang==='ru'?/Для внутридневной оценки.*Yahoo Finance/:/Intraday valuation.*Yahoo Finance/);
  assert.equal(current.textContent,'$101.00');assert.equal(pnl.textContent,'+$100.00');assert.equal(metric.textContent,'+$100.00');
  payload={...payload,valuation_market_open:false,valuation_session_date:'2026-11-11',active_unrealized_model_pnl:200,
   active_portfolio:[{...payload.active_portfolio[0],current_valuation_price:102,valuation_return_pct:2,

@@ -2,6 +2,38 @@
 
 Handbook update required: YES. Owner-requested website-only name: `SMIO` replaces the legacy display label `SMIO_RSI Demo` in dashboard position, order, closed-trade and daily-summary presentation. `lib/website-system-label.js` normalizes the exact legacy label at website read/render boundaries, including historical Trade Metadata; stored rows, raw strategy identifiers, paper-mode contracts, Telegram messages, execution, P&L and risk logic remain unchanged. Regression assertions are in `tests/test_smio_demo_render.js`. Roll back via a narrow revert PR; no data migration. Production deployment and browser validation are unverified until the normal CI and safe rollout gates pass.
 
+## December 29, 2026 — Swing quote and news recovery
+
+Handbook update required: YES. The website's Public Feed wrapper spreads
+googleapis resources. With googleapis 144 this drops the prototype method
+`spreadsheets.get` and silently disables the Engine 2 quote grid. Give the
+valuation reader the original client and keep feed/history normalization
+on the existing values reader. A second bug shadowed the Yahoo provider with
+its own result variable, so a caught ReferenceError prevented any fallback.
+Exercise the complete service with a prototype-based resource and a missing
+chart in `tests/test_issue388_production_intraday.js`. Retain the existing
+20-minute Sheet and five-minute completed-bar limits. A last tick off the
+minute boundary is not a completed bar. Incomplete coverage still hides P&L.
+
+**Decision for company news.** A refused Finance redirect used to suppress
+Google News as well. Keep redirects disabled. If the Finance fetch fails,
+use the exact exchange and ticker in `lib/swing-news-listings.json` to
+identify the company for the existing bounded RSS query. A returned page
+with an unverified or conflicting title still fails closed. Preserve story
+relevance, timestamps and earlier-news labels. The directory is only a name
+lookup for the website. The Public Feed alone supplies active membership.
+
+The directory is the complete exchange:ticker to name projection of
+`engine-v2/data/sp500-nasdaq100.json` at Engine 2 commit
+`625bc093975cf2fd8733d1ae6a68050b596f166c`. When that directory changes,
+regenerate from its reviewed members and verify every key and name. Unknown
+listings cannot use this fallback. Never copy decision or account data.
+
+Verify Swing Source Rollout plus the AVY fallback tests. After a safe
+out-of-signal-window release, check the exact Render commit, valuation log
+coverage, and signed-in EN/RU HTML and API parity for quotes and news.
+Rollback uses a narrow website revert PR. No workbook or engine rollback.
+
 ## December 14, 2026 — Active Portfolio company news
 
 Handbook update required: YES. The Google Finance quote page can identify
