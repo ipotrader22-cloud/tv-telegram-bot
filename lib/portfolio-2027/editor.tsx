@@ -1198,6 +1198,19 @@ export default function App() {
     [backup, storeBackup] = useState<Action[] | null>(null);
   const b = useMemo(() => calculate(actions), [actions]);
   const file = useRef<HTMLInputElement>(null);
+  const pasteBackup = useRef<HTMLTextAreaElement>(null);
+  function previewBackup(json: string) {
+    try {
+      if (json.length > 1200100) throw Error();
+      const v = JSON.parse(json);
+      if (v.model !== KEY) throw Error();
+      calculate(v.actions);
+      storeBackup(v.actions);
+      show('import');
+    } catch {
+      error('Проверьте формат и данные резервной копии Portfolio 2027.');
+    }
+  }
   useEffect(() => {
     let live = true;
     async function init() {
@@ -1441,16 +1454,17 @@ export default function App() {
                 if (!f) return;
                 try {
                   if (f.size > 1200100) throw Error();
-                  const v = JSON.parse(await f.text());
-                  if (v.model !== KEY) throw Error();
-                  calculate(v.actions);
-                  storeBackup(v.actions);
-                  show('import');
+                  previewBackup(await f.text());
                 } catch {
                   error('Файл не подходит или содержит ошибки.');
                 }
               }}
             />
+            <details>
+              <summary>Вставить резервную копию</summary>
+              <textarea ref={pasteBackup} aria-label="JSON портфеля" maxLength={1200100} spellCheck={false} />
+              <button onClick={() => previewBackup(pasteBackup.current?.value || '')}>Проверить копию</button>
+            </details>
             <button disabled={!actions.length} onClick={() => show('undo')}>
               <Undo2 />
               Отменить последнее изменение
@@ -1480,6 +1494,13 @@ export default function App() {
                 ? 'Ваши операции и обновления цен будут удалены. Восстановятся 16 позиций и цены на 29 декабря 2026 года.'
                 : 'Текущий журнал будет заменён. В резервной копии записей: ' + backup?.length + '.'}
           </p>
+          {modal === 'import' && backup && (
+            <p>
+              После публикации на сайте будут показаны позиции на {ds(calculate(backup).date)}
+              <br />
+              {Object.keys(calculate(backup).positions).join(', ')}
+            </p>
+          )}
           <div className="actions">
             <button onClick={close}>Отмена</button>
             <button
