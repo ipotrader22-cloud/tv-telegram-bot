@@ -1,0 +1,19 @@
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#163e38;font:17px/1.5 system-ui,sans-serif}
+header,main,footer{width:min(94%,940px);margin:auto;padding:20px 0}
+header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #d3dbd2}
+a{color:inherit}header a{text-decoration:none;font-weight:700;font-size:20px}header b{background:#164b42;color:#c9fa90;padding:6px 10px;border-radius:10px}
+h1{font:normal clamp(36px,6vw,58px)/1.08 Georgia,serif;letter-spacing:-1px;margin:22px 0 14px}
+h2{font-size:23px;margin:8px 0}small,footer,label,.ru{color:#506660;font-size:15px}.ru{display:block;margin-top:4px}
+button,select,input,textarea{font:inherit;color:inherit;background:white;border:1px solid #bed0c8;border-radius:12px;padding:10px 14px;max-width:100%}
+button,select{cursor:pointer}button:hover{border-color:#14574b}button:disabled{opacity:.65;cursor:default}
+.active,.primary{color:white;background:#16584d}button:focus-visible{outline:3px solid #d99236}
+section,article,details{background:white;padding:clamp(15px,3vw,28px);border-radius:18px;margin:16px 0;border:1px solid #dee4dd;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.grid section{display:flex;flex-direction:column;align-items:start;justify-content:space-between;margin:0}
+.tag{display:inline-block;background:#d8f6b7;border-radius:18px;font-size:14px;padding:5px 12px;font-weight:650}
+nav{margin:18px 0}.line{padding:14px;background:#eef5f2;margin:10px 0;border-radius:12px;max-width:92%}.line:nth-child(even){margin-left:auto;background:#fff4dc}
+.line button{float:right;padding:6px 11px;margin-left:8px}.line:after{content:'';display:block;clear:both}
+summary{cursor:pointer;font-weight:600}.ok{color:#106345}.bad,#status{color:#963917}
+input,textarea{width:100%;margin:7px 0}textarea{font-size:15px;min-height:120px}
+@media(max-width:540px){button{font-size:15px;padding:10px}main{padding-top:4px}nav{gap:6px}.line{max-width:100%}}
+@media print{header,nav,button,footer,select{display:none}article,section{break-inside:avoid}body{background:white}}

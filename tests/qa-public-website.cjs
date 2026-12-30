@@ -173,6 +173,7 @@ async function browserCase(browser, site, locale, width, route) {
 }
 
 async function main() {
+  require("../english/check.cjs");
   for (const v of [null, undefined, "", "  ", false, {}, NaN, Infinity, "bad"]) assert.equal(finiteMetric(v), null);
   for (const v of [0, "0"]) assert.equal(finiteMetric(v), 0);
   assert.equal(finiteMetric("-12.5"), -12.5);
@@ -194,6 +195,26 @@ async function main() {
     for (const [host, locale] of [["www.vixale.com", "en"], ["ru.vixale.com", "ru"]]) {
       const p = await proxy(app.port, host);
       proxies.push(p.server);
+      const academy = await browser.newPage({viewport:{width:360,height:740}});
+      await academy.goto(p.origin + "/english");
+      for (const level of ["Basic","Pre-Intermediate","Intermediate"]) {
+        await academy.getByText(level,{exact:true}).click();
+        for (const part of ["Classwork","Homework"]) {
+          for (let i=0;i<2;i++) {
+            await academy.getByText(part).nth(i).click();
+            assert.equal(await academy.locator("article").count(),3);
+            await academy.getByText("Hide A").first().click();
+            await academy.getByText("Reveal").first().click();
+            for (const tab of ["Vocabulary","Pronunciation","Grammar"]) await academy.getByText(tab).click();
+            assert(await academy.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            for (const box of await academy.locator("section").all()) await box.locator("button").first().click();
+            await academy.getByText("Check ·").click();
+            await academy.getByText("Retry ·").waitFor();
+            await academy.getByText("← Topics").click();
+          }
+        }
+      }
+      await academy.close();
       const denied = await fetch(p.origin + "/api/swing-leaders");
       assert.equal(denied.status, 401);
       const route = await fetch(p.origin + PORTFOLIO_PATH, { redirect: "manual" });
