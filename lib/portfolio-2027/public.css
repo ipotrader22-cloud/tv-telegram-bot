@@ -102,7 +102,7 @@ h2 {
   letter-spacing: -0.03em;
 }
 small,
-p,
+p:not([hidden]),
 .tick span {
   display: block;
   color: #546861;
@@ -113,7 +113,6 @@ p {
   margin-top: 18px;
 }
 .intro > div:first-child small {
-  text-transform: uppercase;
   color: #006e46;
   letter-spacing: 0.13em;
   font-size: 12px;
