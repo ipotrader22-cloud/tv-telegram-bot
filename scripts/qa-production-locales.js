@@ -284,6 +284,19 @@ async function run() {
             verifyNavigation(report, viewportName, route.path, ru, EXPECTED_RU_NAV, "RU");
           }
 
+          if (route.path === "/portfolio-2027") {
+            for (const [locale, page] of [["EN", enPage], ["RU", ruPage]]) {
+              const notice = page.locator("#refresh-warning");
+              if (await notice.count() !== 1 || await notice.isVisible()) {
+                addFailure(report, `${viewportName} ${locale} Portfolio 2027 refresh warning should be hidden on load`);
+              }
+              const duplicate = await page.locator(".p27 tbody th").evaluateAll(cells =>
+                cells.some(cell => cell.firstChild?.textContent.trim() === cell.querySelector("small")?.textContent.trim())
+              );
+              if (duplicate) addFailure(report, `${viewportName} ${locale} Portfolio 2027 duplicated a ticker`);
+            }
+          }
+
           if (viewportName === "desktop") {
             const ruText = normalizeText(ru.text);
             for (const phrase of route.requiredRu || []) {
