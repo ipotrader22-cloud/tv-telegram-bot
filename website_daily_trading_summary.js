@@ -2,6 +2,7 @@
 
 const Module = require("module");
 const { google } = require("googleapis");
+const { websiteSystemLabel } = require("./lib/website-system-label");
 const { optionPnl, optionTradeFromRow } = require("./website_options_canonical_refinement");
 
 const INDEX_PATH = "/daily-trading-summary";
@@ -142,7 +143,7 @@ function buildDaySummary(source, targetDate) {
     const openTime = String(row?.[1] || "").trim();
     const meta = maps.byTradeId.get(tradeId) || maps.byOpen.get(tradeKey(symbol, side, openTime)) || {};
     closed.push({
-      system: String(meta.system || "Vixale Day Trading").trim(),
+      system: websiteSystemLabel(String(meta.system || "Vixale Day Trading").trim()),
       open_time: openTime,
       close_time: String(row?.[2] || "").trim(),
       symbol,

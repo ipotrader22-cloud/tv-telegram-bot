@@ -1,3 +1,7 @@
+## December 29, 2026 — SMIO website display name (feature branch)
+
+Handbook update required: YES. Owner-requested website-only name: `SMIO` replaces the legacy display label `SMIO_RSI Demo` in dashboard position, order, closed-trade and daily-summary presentation. `lib/website-system-label.js` normalizes the exact legacy label at website read/render boundaries, including historical Trade Metadata; stored rows, raw strategy identifiers, paper-mode contracts, Telegram messages, execution, P&L and risk logic remain unchanged. Regression assertions are in `tests/test_smio_demo_render.js`. Roll back via a narrow revert PR; no data migration. Production deployment and browser validation are unverified until the normal CI and safe rollout gates pass.
+
 ## December 29, 2026 — Swing quote and news recovery
 
 Handbook update required: YES. The website's Public Feed wrapper spreads
