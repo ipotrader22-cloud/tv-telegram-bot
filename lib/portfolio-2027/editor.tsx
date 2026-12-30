@@ -1241,7 +1241,7 @@ export default function App() {
       const payload = { actions: next, revision };
       {
         const res = await fetch('/admin/portfolio-2027/ledger', {
-          method: 'PUT',
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });

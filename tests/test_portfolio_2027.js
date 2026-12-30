@@ -24,7 +24,7 @@ const { calculate, makeTrade } = require('../lib/portfolio-2027/engine');
     const get = (url, role = '') => fetch(base + url, { redirect: 'manual', headers: { 'X-Test-Role': role } });
     const save = (revision, actions, role = 'owner', origin = 'https://www.vixale.com') =>
       fetch(base + admin + '/ledger', {
-        method: 'PUT',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Test-Role': role, origin },
         body: JSON.stringify({ revision, actions }),
       }).then((r) => r.status);

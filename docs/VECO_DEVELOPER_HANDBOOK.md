@@ -4480,7 +4480,7 @@ GET /portfolio-2027 and GET /api/portfolio-2027 share a read-only projection
 and X-Vixale-Portfolio-Revision. Check both locales, the date, holdings and
 NAV. The page checks revisions on visibility change and once per minute.
 The public response omits the private action log and unused quote lists.
-The owner's PUT requires the last revision, JSON and same-origin validation.
+The owner's POST requires the last revision, JSON and same-origin validation.
 It replays actions before publishing a complete, immutable revision through
 an atomic hard link in /var/data/portfolio-2027 on the existing Render disk.
 A conflict returns 409. Reload before editing again. A failed read returns
