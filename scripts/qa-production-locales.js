@@ -13,12 +13,13 @@ const EXPECTED_NAV_HREFS = [
   "/trading-systems/day-trading",
   "/trading-systems/swing-trading/overview",
   "/trading-systems/options",
+  "/portfolio-2027",
   "/results",
   "/daily-trading-summary",
   "/pricing",
 ];
-const EXPECTED_EN_NAV = ["Day Trading", "Swing Trading", "Options", "Results", "Daily Recaps", "Pricing"];
-const EXPECTED_RU_NAV = ["Дейтрейдинг", "Свинг-трейдинг", "Опционы", "Результаты", "Ежедневные итоги (EN)", "Тарифы"];
+const EXPECTED_EN_NAV = ["Day Trading", "Swing Trading", "Options", "Portfolio 2027", "Results", "Daily Recaps", "Pricing"];
+const EXPECTED_RU_NAV = ["Дейтрейдинг", "Свинг-трейдинг", "Опционы", "Portfolio 2027", "Результаты", "Ежедневные итоги (EN)", "Тарифы"];
 const EXPECTED_EN_ACTIONS = ["Log In", "Get 30 Days Free"];
 const EXPECTED_RU_ACTIONS = ["Войти", "30 дней бесплатно"];
 const EXPECTED_ACTION_HREFS = [offer.LOGIN_URL, offer.DAY_TRIAL_URL];
@@ -30,6 +31,7 @@ const ROUTES = [
     forbiddenRu: ["Trading signals. Three systems. Your choice.", "Live Trade Dashboard"],
   },
   { path: "/trading-systems" },
+  { path: "/portfolio-2027", requiredRu: ["Модельный портфель", "Состав портфеля"] },
   {
     path: "/trading-systems/day-trading",
     requiredRu: ["Сигналы по акциям и P&L в реальном времени."],

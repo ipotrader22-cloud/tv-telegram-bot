@@ -4459,3 +4459,36 @@ Rollback: revert the narrow PR and allow normal Render main auto-deployment.
 Production acceptance requires a successful CI run and fresh authenticated
 API/page readback demonstrating AVY coverage and matching timestamps; a code
 change alone does not establish availability of Yahoo from Render.
+
+## Portfolio 2027 (December 30, 2026)
+
+This is a separate, owner-managed research model. It has no connection to
+Swing's allocation policy, the Engine 2 writer, broker execution or mail.
+The initial 16 allocations total $1,000,000 at the December 11, 2026 open.
+The first two observations are the opening baseline and that day's close.
+The imported history ends December 29. SPY starts at $702.85. Price returns
+omit dividends, corporate action adjustments after inception, costs and taxes.
+
+The owner follows Portfolio 2027 on /admin/live to /admin/portfolio-2027.
+The signed admin cookie gates the editor, ledger and Yahoo quote helper.
+Use the canonical www origin. Preview prices, enter missing closes manually,
+then save. The manager controls updates. A simulated allocation remains in
+the browser until applied. Saving a change publishes the resulting model.
+Export JSON before a bulk import. There is no sync with the standalone app.
+
+GET /portfolio-2027 and GET /api/portfolio-2027 share a read-only projection
+and X-Vixale-Portfolio-Revision. Check both locales, the date, holdings and
+NAV. The page checks revisions on visibility change and once per minute.
+The public response omits the private action log and unused quote lists.
+The owner's POST requires the last revision, JSON and same-origin validation.
+It replays actions before publishing a complete, immutable revision through
+an atomic hard link in /var/data/portfolio-2027 on the existing Render disk.
+A conflict returns 409. Reload before editing again. A failed read returns
+503. Never replace unreadable history with seed data. Undo adds a revision.
+Back up this directory along with other private disk data.
+
+Run node tests/test_portfolio_2027.js and the full session/navigation test.
+To rebuild the private editor, run npm ci and npm run build inside
+lib/portfolio-2027. Commit editor.bundle.js with its sources. Production
+uses the checked-in asset with the existing npm start command. Roll back
+via a narrow revert PR and normal auto-deploy, retaining every disk revision.

@@ -10,7 +10,7 @@ const LOCALE = "ru";
 const HOME_PATH = "/";
 const PUBLIC_LOCALES = new Set([
   "/", "/trading-systems", "/trading-systems/day-trading", OVERVIEW_PATH,
-  "/trading-systems/options", "/results", "/access", "/services", "/pricing",
+  "/trading-systems/options", "/portfolio-2027", "/results", "/access", "/services", "/pricing",
   "/about", "/trading-guide", "/closed-trades", "/risk-management",
 ]);
 const RUNTIME_SCRIPT_ID = "vx-ru-runtime-localizer";

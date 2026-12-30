@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild editor.tsx --bundle --minify --charset=utf8 --legal-comments=inline --outfile=editor.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "lucide-react": "1.31.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  }
+}
