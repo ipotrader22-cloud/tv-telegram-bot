@@ -162,3 +162,16 @@ a.vx-public-nav-cta, .vx-conversion-btn.primary,
 @media (prefers-reduced-motion: reduce) {
   html:focus-within { scroll-behavior: auto !important; }
 }
+
+/* Keep the new portfolio link clear of the account controls on narrow desktops. */
+@media (min-width: 1101px) {
+  .nav-links .vx-unified-public-nav:has(a[href="/portfolio-2027"]),
+  .navlinks .vx-unified-public-nav:has(a[href="/portfolio-2027"]) {
+    flex-wrap: wrap !important;
+    gap: 4px clamp(7px, .82vw, 14px) !important;
+  }
+  .vx-unified-public-nav:has(a[href="/portfolio-2027"]) a {
+    white-space: nowrap;
+    font-size: clamp(12px, 1vw, 14px) !important;
+  }
+}

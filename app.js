@@ -11293,6 +11293,7 @@ function renderOwnerLiveDashboardHtml(data) {
     <div class="top">
       <div class="links">
         <a class="btn primary" href="/admin/live">Live Dashboard</a>
+        <a class="btn" href="/admin/portfolio-2027">Portfolio 2027</a>
         <a class="btn" href="/dashboard">Public Dashboard View</a>
         <a class="btn" href="/admin/options">Option Journal</a>
         <a class="btn" href="/admin/options/new">New Option Trade</a>
@@ -14067,6 +14068,11 @@ app.post('/admin-login', (req, res) => {
   setOwnerSessionCookies(res);
 
   return res.redirect('/admin/live');
+});
+
+require('./lib/portfolio-2027').install(app, {
+  owner: req => Boolean(OWNER_DASHBOARD_KEY) && readSignedSession(parseCookies(req).vixale_admin_key)?.role === 'admin',
+  sameOrigin: optionSameOrigin,
 });
 
 app.get('/admin/live', async (req, res) => {

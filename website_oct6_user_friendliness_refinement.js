@@ -22,6 +22,7 @@ const PUBLIC_PATHS = new Set([
   "/trading-guide",
   "/closed-trades",
   "/risk-management",
+  "/portfolio-2027",
   "/daily-trading-summary",
 ]);
 
@@ -162,6 +163,7 @@ function renderPrimaryNavigation(path, locale) {
     navLink(path, "/trading-systems/day-trading", c.day),
     navLink(path === swing.PORTFOLIO_PATH ? swing.OVERVIEW_PATH : path, swing.OVERVIEW_PATH, c.swing),
     navLink(path, "/trading-systems/options", c.options),
+    navLink(path, "/portfolio-2027", "Portfolio 2027"),
     navLink(path, "/results", c.results),
     navLink(path, "/daily-trading-summary", locale === "ru" ? c.recaps + " (EN)" : c.recaps),
     navLink(path, "/pricing", c.pricing),
