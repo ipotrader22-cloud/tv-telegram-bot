@@ -550,8 +550,9 @@ function Trade({
   const correction = spec.ticker && !spec.close ? correctableOpening(actions, t) : null;
   const isCorrection = mode === 'correction' && !!correction;
   const quoteMode = mode === 'quote';
-  const base = isCorrection ? correction!.prior : b;
-  const prefix = isCorrection ? correction!.prefix : actions;
+  const moveMarks = isCorrection && tradeDate > correction!.date;
+  const prefix = isCorrection ? [...correction!.prefix, ...(moveMarks ? correction!.suffix : [])] : actions;
+  const base = isCorrection ? (moveMarks ? calculate(prefix) : correction!.prior) : b;
   const p = n(manual ?? (quoteMode ? String(b.prices[t] ?? '') : ''));
   const mark = b.prices[t] ?? p;
   const factor = unit === 'Доля, %' ? base.nav / 100 : unit === 'Акции' ? p : 1;
@@ -574,14 +575,14 @@ function Trade({
         edits = priceEdit(b, t, p);
         if (!edits.length) throw Error('Цена не изменилась.');
       } else {
-        edits = [makeExecution(base, t, p, target, !isCorrection && fund, tradeDate)];
+        edits = [makeExecution(base, t, p, target, !isCorrection && fund, tradeDate), ...(isCorrection && !moveMarks ? correction!.suffix : [])];
       }
       after = calculate([...prefix, ...edits]);
     } catch (e) {
       problem = err(e);
     }
   const need = Math.abs(target / p * mark) > Math.abs((base.positions[t]?.q || 0) * mark) + base.free + 0.0001;
-  const change = after?.log.at(-1)?.changes || [];
+  const change = (isCorrection ? after?.log.findLast((x) => x.a.kind === 'execution') : after?.log.at(-1))?.changes || [];
   const active = useRef(0);
   return (
     <Modal

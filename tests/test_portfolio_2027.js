@@ -94,7 +94,18 @@ const { calculate, makeTrade, planPositionEdit, makeExecution, correctableOpenin
     assert.deepEqual(fixed.history, legacyBook.history);
     assert(Math.abs(fixed.nav - legacyBook.nav - (140.11 - 134.75) * 50000 / 134.75) < 1e-7);
     assert.equal(correctableOpening(legacy, 'MSFT'), null);
-    assert.equal(correctableOpening([...legacy, marksFor(legacyBook)], 'NVDA'), null);
+    const markedLegacy = [...legacy, {...marksFor(legacyBook), prices: {...legacyBook.prices, NVDA:134.75}}];
+    const markedCorrection = correctableOpening(markedLegacy, 'NVDA');
+    assert.equal(markedCorrection.suffix.length, 1);
+    const pre = [...markedCorrection.prefix, ...markedCorrection.suffix];
+    const correctedMarked = calculate([...pre, makeExecution(calculate(pre), 'NVDA', 134.75, markedCorrection.target, false, '2026-12-31')]);
+    assert.equal(correctedMarked.positions.NVDA.avg, 134.75);
+    assert.equal(correctedMarked.positions.NVDA.q, 50000/134.75);
+    assert.equal(correctedMarked.prices.NVDA, 134.75);
+    assert.equal(correctedMarked.cash, legacyBook.cash);
+    assert.equal(correctedMarked.realized, legacyBook.realized);
+    assert.deepEqual(correctedMarked.history.slice(0,-1), legacyBook.history.slice(0,-1));
+    assert.equal(correctableOpening([...legacy, {...marksFor(legacyBook),date:'2026-12-30'}], 'NVDA'), null);
     function marksFor(book) { return { kind:'prices', date:book.date, prices:book.prices }; }
     assert.throws(() => calculate([...correction.prefix, execution, marksFor(fixed)]));
     const newMarks = { kind:'prices', date:'2026-12-31', prices:{...fixed.prices, NVDA:134.75} };
