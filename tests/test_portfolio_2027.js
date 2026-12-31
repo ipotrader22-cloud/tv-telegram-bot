@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const express = require('express');
 const { install, ledger } = require('../lib/portfolio-2027');
-const { calculate, makeTrade, planPositionEdit } = require('../lib/portfolio-2027/engine');
+const { calculate, makeTrade, planPositionEdit, makeExecution, correctableOpening } = require('../lib/portfolio-2027/engine');
 
 (async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-qa-'));
@@ -77,6 +77,30 @@ const { calculate, makeTrade, planPositionEdit } = require('../lib/portfolio-202
     assert(Math.abs(closeManual.after.realized - add.after.realized - 2000) < 1e-7);
     assert.throws(() => planPositionEdit(shortBook, actions, 'NVDA', 0, q * price, false));
     assert.throws(() => planPositionEdit(shortBook, actions, 'NVDA', shortBook.prices.NVDA, q * shortBook.prices.NVDA, false));
+    const nv = makeTrade(sold, 'NVDA', sold.prices.NVDA, 50000, false);
+    const legacy = [close, nv], legacyBook = calculate(legacy);
+    const correction = correctableOpening(legacy, 'NVDA');
+    assert.equal(correction.target, 50000);
+    assert.equal(correction.entry, 140.11);
+    const execution = makeExecution(correction.prior, 'NVDA', 134.75, correction.target, false, '2026-12-31');
+    const fixed = calculate([...correction.prefix, execution]);
+    assert.equal(fixed.positions.NVDA.avg, 134.75);
+    assert.equal(fixed.positions.NVDA.q, 50000 / 134.75);
+    assert.equal(fixed.prices.NVDA, 140.11);
+    assert.equal(fixed.date, '2026-12-29');
+    assert.equal(fixed.lastActionDate, '2026-12-31');
+    assert.equal(fixed.cash, legacyBook.cash);
+    assert.equal(fixed.realized, legacyBook.realized);
+    assert.deepEqual(fixed.history, legacyBook.history);
+    assert(Math.abs(fixed.nav - legacyBook.nav - (140.11 - 134.75) * 50000 / 134.75) < 1e-7);
+    assert.equal(correctableOpening(legacy, 'MSFT'), null);
+    assert.equal(correctableOpening([...legacy, marksFor(legacyBook)], 'NVDA'), null);
+    function marksFor(book) { return { kind:'prices', date:book.date, prices:book.prices }; }
+    assert.throws(() => calculate([...correction.prefix, execution, marksFor(fixed)]));
+    const newMarks = { kind:'prices', date:'2026-12-31', prices:{...fixed.prices, NVDA:134.75} };
+    const next = calculate([...correction.prefix, execution, newMarks]);
+    assert.equal(next.positions.NVDA.avg,134.75);
+    assert(Math.abs(next.nav - legacyBook.nav) < 1e-7);
     const statuses = await Promise.all([save(0, actions), save(0, actions)]);
     assert.deepEqual(statuses.sort(), [200, 409]);
     assert.equal((await ledger(root).read()).revision, 1);
