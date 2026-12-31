@@ -34,6 +34,8 @@ import {
   makeTrade,
   priceEdit,
   planPositionEdit,
+  makeExecution,
+  correctableOpening,
   series,
   names,
   CAPITAL,
@@ -45,7 +47,7 @@ import {
 } from './engine';
 
 type Prices = Record<string, number>;
-type Action = { kind: 'prices' | 'trade' | 'allocation'; date: string; prices: Prices; targets?: Prices };
+type Action = { kind: 'prices' | 'trade' | 'allocation' | 'execution'; date: string; prices: Prices; targets?: Prices };
 type Book = ReturnType<typeof calculate>;
 const fmt = (x: number, d = 2) =>
   Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -536,6 +538,8 @@ function Trade({
   const [t, T] = useState(spec.ticker || ''),
     [manual, P] = useState<string | null>(null),
     [resized, R] = useState(false),
+    [mode, Mode] = useState<'trade' | 'quote' | 'correction'>('trade'),
+    [tradeDate, D] = useState(validDay(etNow().date) ? etNow().date : b.lastActionDate),
     [side, S] = useState((b.positions[t]?.q || 1) > 0 ? 1 : -1),
     [unit, U] = useState('USD'),
     [amt, A] = useState(
@@ -543,34 +547,40 @@ function Trade({
     ),
     [fund, F] = useState(false),
     [msg, M] = useState('');
-  const p = n(manual ?? String(b.prices[t] ?? ''));
-  let marked = b;
-  if (tickerOK(t) && priceOK(p)) {
-    try {
-      const marks = priceEdit(b, t, p);
-      if (marks.length) marked = calculate([...actions, ...marks]);
-    } catch {}
-  }
-  const factor = unit === 'Доля, %' ? marked.nav / 100 : unit === 'Акции' ? p : 1;
+  const correction = spec.ticker && !spec.close ? correctableOpening(actions, t) : null;
+  const isCorrection = mode === 'correction' && !!correction;
+  const quoteMode = mode === 'quote';
+  const base = isCorrection ? correction!.prior : b;
+  const prefix = isCorrection ? correction!.prefix : actions;
+  const p = n(manual ?? (quoteMode ? String(b.prices[t] ?? '') : ''));
+  const mark = b.prices[t] ?? p;
+  const factor = unit === 'Доля, %' ? base.nav / 100 : unit === 'Акции' ? p : 1;
   const keepSize = !!spec.ticker && !spec.close && !resized;
   const currentValue = Math.abs((b.positions[t]?.q || 0) * p);
   const shownAmount = keepSize && priceOK(p) ? round(currentValue / factor, 8) : amt;
   const amount = n(shownAmount);
-  const target = side * (keepSize ? currentValue : amount * factor);
+  const target = isCorrection ? correction!.target : side * (keepSize ? currentValue : amount * factor);
   let problem = '',
     edits: Action[] | undefined,
     after: Book | undefined;
   if (t in b.positions && !spec.ticker) problem = 'Эта позиция уже есть. Измените её в таблице.';
   else if (!tickerOK(t)) problem = t ? 'Проверьте тикер.' : '';
-  else if (!(amount >= 0) || (!spec.close && amount === 0 && !spec.ticker))
+  else if (!priceOK(p)) problem = quoteMode ? 'Введите цену оценки.' : 'Введите фактическую цену исполнения.';
+  else if (!quoteMode && !isCorrection && (!(amount >= 0) || (!spec.close && amount === 0 && !spec.ticker)))
     problem = 'Введите положительную сумму.';
   else
     try {
-      ({ edits, after } = planPositionEdit(b, actions, t, p, target, fund));
+      if (quoteMode) {
+        edits = priceEdit(b, t, p);
+        if (!edits.length) throw Error('Цена не изменилась.');
+      } else {
+        edits = [makeExecution(base, t, p, target, !isCorrection && fund, tradeDate)];
+      }
+      after = calculate([...prefix, ...edits]);
     } catch (e) {
       problem = err(e);
     }
-  const need = Math.abs(target) > Math.abs((b.positions[t]?.q || 0) * p) + marked.free + 0.0001;
+  const need = Math.abs(target / p * mark) > Math.abs((base.positions[t]?.q || 0) * mark) + base.free + 0.0001;
   const change = after?.log.at(-1)?.changes || [];
   const active = useRef(0);
   return (
@@ -578,11 +588,11 @@ function Trade({
       title={spec.close ? 'Закрыть позицию' : spec.ticker ? 'Изменить позицию' : 'Добавить позицию'}
       close={close}
     >
-      <div className="datehint">По ценам на {ds(b.date)} · Модельная операция</div>
+      <div className="datehint">Рыночная оценка на {ds(b.date)} · Модельная операция</div>
       {spec.ticker ? (
         <div className="summary">
           <Asset t={t} />
-          <b>{usd(b.positions[t].q * p)}</b>
+          <b>{usd(b.positions[t].q * b.prices[t])}</b>
         </div>
       ) : (
         <label>
@@ -601,13 +611,24 @@ function Trade({
           />
         </label>
       )}
+      {spec.ticker && !spec.close && (
+        <div className="stack">
+          <button onClick={() => { Mode('trade'); P(null); M(''); active.current++; }}>Изменить размер / исполнение</button>
+          <button onClick={() => { Mode('quote'); P(null); M(''); active.current++; }}>Изменить цену оценки</button>
+          {correction && <button onClick={() => { Mode('correction'); P(null); M(''); active.current++; }}>Исправить цену последнего открытия</button>}
+        </div>
+      )}
+      {isCorrection && <p>Последний вход: {usd(correction!.entry)}. Сумма {usd(Math.abs(correction!.target))} сохраняется; количество акций пересчитается. Предыдущая версия журнала сохранится.</p>}
+      {!quoteMode && <label>Дата модельной сделки
+        <input type="date" min={base.lastActionDate} max={etNow().date} value={tradeDate} onChange={(e) => D(e.target.value)} />
+      </label>}
       <div className="split">
         <label>
-          Цена, $
+          {quoteMode ? 'Цена оценки, $' : 'Цена исполнения, $'}
           <input
             inputMode="decimal"
             placeholder="Укажите цену"
-            value={manual ?? String(b.prices[t] ?? '')}
+            value={manual ?? (quoteMode ? String(b.prices[t] ?? '') : '')}
             onChange={(e) => {
               active.current++;
               M('');
@@ -633,16 +654,16 @@ function Trade({
             }}
           >
             <CloudDownload />
-            Найти цену
+            {quoteMode ? 'Найти цену' : 'Взять цену закрытия'}
           </button>
         ) : (
           <div className="quiet">{names[t] || t}</div>
         )}
       </div>
       {msg && <small>{msg}</small>}
-      <small>Цена оценки на {ds(b.date)} и цена модельной сделки. Цена входа уже открытой позиции не изменяется.
-        {spec.ticker && !spec.close ? ' Если изменить только цену, количество акций сохранится.' : ''}</small>
-      {!spec.close && (
+      <small>{b.prices[t] ? 'Последняя сохранённая рыночная цена: ' + usd(b.prices[t]) + ' · ' + ds(b.date) + '. ' : ''}
+        {quoteMode ? 'Количество и цена входа сохраняются.' : 'Цена исполнения вводится отдельно и не заменяет рыночную оценку.'}</small>
+      {!spec.close && !quoteMode && !isCorrection && (
         <>
           <div className="pills side">
             {[1, -1].map((v) => (
@@ -668,7 +689,7 @@ function Trade({
                   U(u);
                   A(
                     Number.isFinite(target) && p > 0
-                      ? round(Math.abs(target) / (u === 'USD' ? 1 : u === 'Акции' ? p : marked.nav / 100), 8)
+                      ? round(Math.abs(target) / (u === 'USD' ? 1 : u === 'Акции' ? p : base.nav / 100), 8)
                       : '',
                   );
                 }}
@@ -681,12 +702,12 @@ function Trade({
             </div>
           </div>
           <small>
-            Свободно {usd(marked.free)}
+            Свободно {usd(base.free)}
             {Number.isFinite(target) && p > 0
-              ? ' · ' + qty(Math.abs(target) / p) + ' шт. · ' + pct((Math.abs(target) / marked.nav) * 100, false)
+              ? ' · ' + qty(Math.abs(target) / p) + ' шт. · ' + pct((Math.abs(target) / base.nav) * 100, false)
               : ''}
           </small>
-          {need && Math.abs(target) <= marked.nav && (
+          {need && Math.abs(target) <= base.nav && (
             <label className="check">
               <input type="checkbox" checked={fund} onChange={(e) => F(e.target.checked)} />
               Пропорционально сократить остальные позиции для финансирования сделки
@@ -696,7 +717,7 @@ function Trade({
       )}
       {after && (
         <div className="preview">
-          {edits?.some((e) => e.kind === 'prices') && <div>Новая цена оценки <b>{usd(p)}</b></div>}
+          {quoteMode ? <div>Новая цена оценки <b>{usd(p)}</b></div> : <><div>Цена исполнения <b>{usd(p)}</b></div><div>Количество после операции <b>{qty(after.positions[t]?.q || 0)} шт.</b></div><div>Средняя цена входа <b>{after.positions[t] ? usd(after.positions[t].avg) : '—'}</b></div></>}
           <div>
             Будет свободно <b>{usd(after.free)}</b>
           </div>
@@ -716,7 +737,7 @@ function Trade({
       )}
       {problem && (
         <div className="error">
-          {need && !fund && Math.abs(target) <= marked.nav
+          {need && !fund && Math.abs(target) <= base.nav
             ? 'Недостаточно свободных средств. Включите перераспределение или закройте часть позиций.'
             : problem}
         </div>
@@ -726,9 +747,9 @@ function Trade({
         <button
           className={spec.close ? 'danger' : 'primary'}
           disabled={!after || !edits?.length}
-          onClick={() => edits && commit([...actions, ...edits])}
+          onClick={() => edits && commit([...prefix, ...edits])}
         >
-          {spec.close ? 'Закрыть ' + t : spec.ticker ? 'Сохранить' : 'Добавить'}
+          {spec.close ? 'Закрыть ' + t : spec.ticker ? (isCorrection ? 'Исправить вход' : 'Сохранить') : 'Добавить'}
         </button>
       </div>
     </Modal>
@@ -736,9 +757,9 @@ function Trade({
 }
 function Quotes({ b, actions, commit, close }: { b: Book; actions: Action[]; commit: Commit; close: () => void }) {
   const ts = Array.from(new Set(['SPY', ...Object.keys(b.positions)]));
-  const [d, D] = useState(b.date),
+  const [d, D] = useState(b.lastActionDate),
     [values, V] = useState<Record<string, string>>(() =>
-      Object.fromEntries(ts.map((t) => [t, String(b.prices[t])])),
+      b.lastActionDate === b.date ? Object.fromEntries(ts.map((t) => [t, String(b.prices[t])])) : {},
     ),
     [busy, B] = useState(false),
     [info, I] = useState(''),
@@ -760,7 +781,7 @@ function Quotes({ b, actions, commit, close }: { b: Book; actions: Action[]; com
     I('Проверяю дату последнего закрытия SPY…');
     try {
       const ref = await quote('SPY');
-      if (ref.date < b.date) throw Error();
+      if (ref.date < b.lastActionDate) throw Error();
       const out: Record<string, string> = { SPY: String(ref.price) };
       let cursor = 1,
         done = 1;
@@ -818,7 +839,7 @@ function Quotes({ b, actions, commit, close }: { b: Book; actions: Action[]; com
           <input
             type="date"
             disabled={busy}
-            min={b.date}
+            min={b.lastActionDate}
             max={etNow().date}
             value={d}
             onChange={(e) => {
@@ -1406,6 +1427,7 @@ export default function App() {
         </div>
         {tab === 0 ? (
           <>
+            {b.lastActionDate > b.date && <p className="publish">Новые сделки на {ds(b.lastActionDate)} учтены по ранее сохранённым котировкам. Обновите цены для окончательного P&amp;L.</p>}
             <Stats b={b} />
             <div className="panels">
               <Chart b={b} />
@@ -1540,7 +1562,7 @@ export default function App() {
             запросу. Сегодняшнее закрытие из Yahoo доступно после 17:00 Нью-Йорка, возможны задержки.
           </p>
           <p>
-            Операции проводятся по цене на дату портфеля. В окне позиции можно изменить цену оценки на эту дату; без изменения размера количество акций сохраняется. При продаже учитывается средняя цена входа. Закрытие по
+            Цена исполнения вводится отдельно от рыночной оценки; дата сделки может быть позднее последнего закрытия. Цена оценки не заменяет цену входа. При продаже учитывается средняя цена входа. Закрытие по
             текущей цене сохраняет общий ROI. Цены за пропущенные дни не восстанавливаются. На графике показаны
             сохранённые наблюдения.
           </p>
