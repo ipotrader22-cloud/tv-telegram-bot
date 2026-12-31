@@ -99,3 +99,29 @@ test('observer readiness checks are passive, date bounded and alert only on chan
  t=plan.at(-1).end;await w.check();
  assert.equal(calls,3);assert.deepEqual(events,['UNAVAILABLE','OK']);
 });
+
+test('hourly and Google outcomes partition eligibility even on request rejection or a short budget',async()=>{
+ const rows=['AAPL','PG','NVDA','AMZN','DIS'].map(ticker=>({ticker,daily:{reason:'IBKR_HISTORY_OHLCV'}}));
+ const deps={rows,guard:()=>{},now:()=>0,end:100000,collector:{equityId:async()=>265598},
+  client:{call:async()=>{throw new DataError('IBKR_TOOL_ERROR');}},
+  google:{getDailyMany:async()=>{throw Error('GOOGLE_CHART_ACCESS_RESTRICTED');}}};
+ const a=await recoverHistory(deps);
+ assert.equal(a.hourlyRequests,2);assert.equal(a.unresolved,5);
+ assert.deepEqual(a.hourlyOutcomes,{IBKR_TOOL_ERROR:2,CIRCUIT_OPEN:3});
+ assert.deepEqual(a.googleOutcomes,{GROUP_FAILED:4,UPSTREAM_STOP:1});
+ const b=await recoverHistory({...deps,end:50000,google:{getDailyMany:async()=>[google()]}});
+ assert.equal(b.hourlyRequests,0);assert.equal(b.budgetLimited,true);
+ assert.deepEqual(b.hourlyOutcomes,{BUDGET:5});assert.deepEqual(b.googleOutcomes,{PASS:1,INVALID_SERIES:4});
+ const c=await recoverHistory({...deps,end:5000});
+ assert.equal(c.googleGroups,0);assert.deepEqual(c.googleOutcomes,{BUDGET:5});
+ assert.doesNotMatch(JSON.stringify([a,b,c]),/AAPL|NVDA|265598|GOOGLE_CHART_ACCESS/);
+});
+test('rejected hourly response shapes, truncated sets and bad bars have distinct reasons',()=>{
+ for(const [change,reason] of [[r=>r.source='invalid','SHAPE'],[r=>r.volume[0]=0,'ZERO_VOLUME'],
+  [r=>r.close[0]=100,'OHLCV'],[r=>r.time[0]='bad','TIMESTAMP'],
+  [r=>{for(const key of ['time','open','high','low','close','volume'])r[key].splice(0,7);},'SESSION_COUNT']]){
+  const r=sample(),reasons=[];change(r);
+  assert.equal(hourlySeries(r,opts,key=>reasons.push(key)),undefined);
+  assert.deepEqual(reasons,[reason]);
+ }
+});

@@ -40,6 +40,7 @@ test('preconnect retry is bounded and cancelled by disconnect',async()=>{
 test('invalid grants, HTTP errors, timeouts and ambiguous transport failures are never replayed',async()=>{
  for(const [err,reason] of [
   [new DataError('IBKR_OAUTH_INVALID_GRANT'),'IBKR_OAUTH_INVALID_GRANT'],
+  [new DataError('IBKR_HTTP_403'),'IBKR_HTTP_403'],
   [new DataError('IBKR_HTTP_429'),'IBKR_HTTP_429'],[new DataError('IBKR_HTTP_503'),'SERVER_ERROR'],
   [new DataError('UNEXPECTED_TOKEN_SCOPE'),'UNEXPECTED_TOKEN_SCOPE'],
   [Object.assign(Error('private-timeout'),{name:'TimeoutError'}),'TIMEOUT'],
@@ -113,4 +114,21 @@ test('automatic timer renews ahead of expiry without any incoming market request
  m.install(grant);time=509999;t.mock.timers.tick(time);assert.equal(calls,0);
  time++;t.mock.timers.tick(1);await new Promise(setImmediate);
  assert.equal(m.status().renewals,1);assert.equal(await m.getToken(),next.access);m.clear();
+});
+
+test('slow healthy rotation during restart is distinct from an abandoned claim',async()=>{
+ const {manager,vault,store,key}=fixture();
+ await manager().accept(grant);
+ const claim=await vault.claim(false);
+ let elapsed=0,calls=0;
+ const replacement=createVault({store,key,wait:async delay=>{
+  elapsed+=delay;
+  if(elapsed>=18000)await vault.commit(claim.ticket,next);
+ }});
+ const restarted=createTokenManager({vault:replacement,renew:async current=>{
+  assert.equal(current.refresh,next.refresh);calls++;return grant;
+ }});
+ await restarted.recover();
+ assert.equal(calls,1);assert.ok(elapsed<=25000);
+ await restarted.disconnect();
 });

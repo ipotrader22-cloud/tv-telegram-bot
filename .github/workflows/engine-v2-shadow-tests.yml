@@ -57,12 +57,13 @@ jobs:
       - name: Verify isolated IBKR recovery against disposable Valkey
         run: node engine-v2/ibkr-valkey-integration.cjs
 
+      # IBKR staging PRs use offline market fixtures only. Keep the full test suite above.
       - name: Probe historical PLTR one-minute evidence (research only)
-        if: always()
+        if: always() && github.base_ref != 'engine-v2-ibkr-market-data'
         continue-on-error: true
         run: node engine-v2/pltr-oct12-minute-probe.cjs
       - name: Preserve historical minute probe artifact
-        if: always()
+        if: always() && github.base_ref != 'engine-v2-ibkr-market-data'
         uses: actions/upload-artifact@v4
         with:
           name: pltr-oct12-minute-evidence

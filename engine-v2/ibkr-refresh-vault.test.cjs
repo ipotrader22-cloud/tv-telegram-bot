@@ -15,7 +15,7 @@ function fixture(){
   swap:async(expected,next)=>{if(record!==expected)return false;record=next;return true;},
   erase:async()=>{record=null;}
  };
- const make=(renew,k=key)=>createTokenManager({vault:createVault({store,key:k,audit:event=>audit.push(event)}),renew});
+ const make=(renew,k=key)=>createTokenManager({vault:createVault({store,key:k,audit:event=>audit.push(event),wait:async()=>{}}),renew});
  return {store,make,audit};
 }
 test('recovery rotates once after restart, preserves omitted refresh, and excludes secrets from evidence',async()=>{
