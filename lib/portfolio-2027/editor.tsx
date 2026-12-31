@@ -32,6 +32,8 @@ import {
 import {
   calculate,
   makeTrade,
+  priceEdit,
+  planPositionEdit,
   series,
   names,
   CAPITAL,
@@ -532,7 +534,8 @@ function Trade({
   close: () => void;
 }) {
   const [t, T] = useState(spec.ticker || ''),
-    [manual, P] = useState(''),
+    [manual, P] = useState<string | null>(null),
+    [resized, R] = useState(false),
     [side, S] = useState((b.positions[t]?.q || 1) > 0 ? 1 : -1),
     [unit, U] = useState('USD'),
     [amt, A] = useState(
@@ -540,11 +543,22 @@ function Trade({
     ),
     [fund, F] = useState(false),
     [msg, M] = useState('');
-  const p = b.prices[t] || n(manual),
-    amount = n(amt),
-    target = side * amount * (unit === 'Доля, %' ? b.nav / 100 : unit === 'Акции' ? p : 1);
+  const p = n(manual ?? String(b.prices[t] ?? ''));
+  let marked = b;
+  if (tickerOK(t) && priceOK(p)) {
+    try {
+      const marks = priceEdit(b, t, p);
+      if (marks.length) marked = calculate([...actions, ...marks]);
+    } catch {}
+  }
+  const factor = unit === 'Доля, %' ? marked.nav / 100 : unit === 'Акции' ? p : 1;
+  const keepSize = !!spec.ticker && !spec.close && !resized;
+  const currentValue = Math.abs((b.positions[t]?.q || 0) * p);
+  const shownAmount = keepSize && priceOK(p) ? round(currentValue / factor, 8) : amt;
+  const amount = n(shownAmount);
+  const target = side * (keepSize ? currentValue : amount * factor);
   let problem = '',
-    a: Action | undefined,
+    edits: Action[] | undefined,
     after: Book | undefined;
   if (t in b.positions && !spec.ticker) problem = 'Эта позиция уже есть. Измените её в таблице.';
   else if (!tickerOK(t)) problem = t ? 'Проверьте тикер.' : '';
@@ -552,12 +566,11 @@ function Trade({
     problem = 'Введите положительную сумму.';
   else
     try {
-      a = makeTrade(b, t, p, target, fund);
-      after = calculate([...actions, a]);
+      ({ edits, after } = planPositionEdit(b, actions, t, p, target, fund));
     } catch (e) {
       problem = err(e);
     }
-  const need = Math.abs(target) > Math.abs((b.positions[t]?.q || 0) * p) + b.free + 0.0001;
+  const need = Math.abs(target) > Math.abs((b.positions[t]?.q || 0) * p) + marked.free + 0.0001;
   const change = after?.log.at(-1)?.changes || [];
   const active = useRef(0);
   return (
@@ -581,7 +594,7 @@ function Trade({
             value={t}
             onChange={(e) => {
               T(e.target.value.toUpperCase().trim());
-              P('');
+              P(null);
               M('');
               active.current++;
             }}
@@ -594,8 +607,7 @@ function Trade({
           <input
             inputMode="decimal"
             placeholder="Укажите цену"
-            readOnly={!!b.prices[t]}
-            value={b.prices[t] || manual}
+            value={manual ?? String(b.prices[t] ?? '')}
             onChange={(e) => {
               active.current++;
               M('');
@@ -603,7 +615,7 @@ function Trade({
             }}
           />
         </label>
-        {!b.prices[t] ? (
+        {tickerOK(t) ? (
           <button
             disabled={!tickerOK(t)}
             onClick={async () => {
@@ -628,6 +640,8 @@ function Trade({
         )}
       </div>
       {msg && <small>{msg}</small>}
+      <small>Цена оценки на {ds(b.date)} и цена модельной сделки. Цена входа уже открытой позиции не изменяется.
+        {spec.ticker && !spec.close ? ' Если изменить только цену, количество акций сохранится.' : ''}</small>
       {!spec.close && (
         <>
           <div className="pills side">
@@ -642,8 +656,8 @@ function Trade({
             <input
               aria-label="Размер позиции"
               inputMode="decimal"
-              value={amt}
-              onChange={(e) => A(e.target.value)}
+              value={shownAmount}
+              onChange={(e) => { R(true); A(e.target.value); }}
             />
             <div className="select">
               <select
@@ -654,7 +668,7 @@ function Trade({
                   U(u);
                   A(
                     Number.isFinite(target) && p > 0
-                      ? round(Math.abs(target) / (u === 'USD' ? 1 : u === 'Акции' ? p : b.nav / 100), 8)
+                      ? round(Math.abs(target) / (u === 'USD' ? 1 : u === 'Акции' ? p : marked.nav / 100), 8)
                       : '',
                   );
                 }}
@@ -667,12 +681,12 @@ function Trade({
             </div>
           </div>
           <small>
-            Свободно {usd(b.free)}
+            Свободно {usd(marked.free)}
             {Number.isFinite(target) && p > 0
-              ? ' · ' + qty(Math.abs(target) / p) + ' шт. · ' + pct((Math.abs(target) / b.nav) * 100, false)
+              ? ' · ' + qty(Math.abs(target) / p) + ' шт. · ' + pct((Math.abs(target) / marked.nav) * 100, false)
               : ''}
           </small>
-          {need && Math.abs(target) <= b.nav && (
+          {need && Math.abs(target) <= marked.nav && (
             <label className="check">
               <input type="checkbox" checked={fund} onChange={(e) => F(e.target.checked)} />
               Пропорционально сократить остальные позиции для финансирования сделки
@@ -682,6 +696,7 @@ function Trade({
       )}
       {after && (
         <div className="preview">
+          {edits?.some((e) => e.kind === 'prices') && <div>Новая цена оценки <b>{usd(p)}</b></div>}
           <div>
             Будет свободно <b>{usd(after.free)}</b>
           </div>
@@ -701,7 +716,7 @@ function Trade({
       )}
       {problem && (
         <div className="error">
-          {need && !fund && Math.abs(target) <= b.nav
+          {need && !fund && Math.abs(target) <= marked.nav
             ? 'Недостаточно свободных средств. Включите перераспределение или закройте часть позиций.'
             : problem}
         </div>
@@ -710,8 +725,8 @@ function Trade({
         <button onClick={close}>Отмена</button>
         <button
           className={spec.close ? 'danger' : 'primary'}
-          disabled={!after || !a}
-          onClick={() => a && commit([...actions, a])}
+          disabled={!after || !edits?.length}
+          onClick={() => edits && commit([...actions, ...edits])}
         >
           {spec.close ? 'Закрыть ' + t : spec.ticker ? 'Сохранить' : 'Добавить'}
         </button>
@@ -1525,7 +1540,7 @@ export default function App() {
             запросу. Сегодняшнее закрытие из Yahoo доступно после 17:00 Нью-Йорка, возможны задержки.
           </p>
           <p>
-            Операции проводятся по цене на дату портфеля. При продаже учитывается средняя цена входа. Закрытие по
+            Операции проводятся по цене на дату портфеля. В окне позиции можно изменить цену оценки на эту дату; без изменения размера количество акций сохраняется. При продаже учитывается средняя цена входа. Закрытие по
             текущей цене сохраняет общий ROI. Цены за пропущенные дни не восстанавливаются. На графике показаны
             сохранённые наблюдения.
           </p>
@@ -1534,7 +1549,7 @@ export default function App() {
             модулю в структуре. Раздел «Что если» рассчитывает результат при покупке на стартовые доли и удержании
             до даты портфеля. Результат сценария ретроспективный.
           </p>
-          <p>Операции влияют только на эту модель. Вечерний отчёт и брокерский счёт не подключены к изменениям.</p>
+          <p>Операции влияют только на эту модель. Вечерний отчёт использует сохранённый портфель; брокерский счёт не подключён.</p>
           <button onClick={close}>Понятно</button>
         </Modal>
       )}
