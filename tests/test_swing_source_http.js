@@ -85,7 +85,10 @@ const realFetch = global.fetch;
 if (!process.env.SWING_QA_INPUT) global.fetch = async (url,options) => {
  if (String(url).startsWith('https://www.google.com/finance/quote/FCX%3ANYSE?')) {
   return new Response('<title>Freeport-McMoRan Inc (FCX: NYSE) Stock Price &amp; News - Google Finance</title>'+
-   '<div>News stories</div><div class="LIT7If"><div class="WrUjhf">Fixture Wire</div>'+
+   '<div>News stories</div><div class="LIT7If"><div class="WrUjhf">Yahoo Finance</div>'+
+   '<div class="JQ8Czd">5 minutes ago</div><a href="https://example.com/quote">'+
+   '<div class="TQWIEd">Freeport-McMoRan (FCX) Stock Forecasts</div></a></div>'+
+   '<div class="LIT7If"><div class="WrUjhf">Fixture Wire</div>'+
    '<div class="JQ8Czd">1 hour ago</div><a href="https://example.com/fcx">'+
    '<div class="TQWIEd">FCX shareholder update</div></a></div><div class="VfPpkd">More</div>');
  }
@@ -128,6 +131,8 @@ async function request(url,host,cookie='',body) {
    if (!process.env.SWING_QA_INPUT && mode==='ENGINE2') {
     const item=payload.active_portfolio.find(p=>p.ticker==='FCX');
     assert.equal(item.company_news_status,'READY');
+    assert.equal(item.company_news.length,1);
+    assert.doesNotMatch(page.body,/Freeport-McMoRan \(FCX\) Stock Forecasts/);
     assert.equal(item.company_news[0].headline,'FCX shareholder update');
     assert.equal(item.brief_note,expected.active_portfolio.find(p=>p.ticker==='FCX').brief_note);
     assert.match(page.body,/FCX shareholder update/);
