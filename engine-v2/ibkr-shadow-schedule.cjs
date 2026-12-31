@@ -6,11 +6,26 @@ const {recoverHistory}=require('./ibkr-history-recovery.cjs');
 const {createWatchdog}=require('./ibkr-shadow-watchdog.cjs');
 const {plan,due,PRIOR}=require('./ibkr-shadow-plan.cjs');
 const {aggregateBatchReceipts}=require('./ibkr-coverage-batches.cjs');
-const {runAudit,reasons}=require('./ibkr-history-audit.cjs');
+const {runAudit,reasons,coverageSummary}=require('./ibkr-history-audit.cjs');
 const {createProviderHealth}=require('./ibkr-provider-health.cjs');
 
+// Check LAST across both chains at the final snapshot, before any long
+// universe collection. No bid/ask or Greeks timestamp is inferred.
+function optionEvidence(contracts){
+ const cutoff=Math.max(...contracts.map(q=>Date.parse(q.observedAt)));
+ const counts={};
+ for(const q of contracts){
+  const time=Date.parse(q.sourceTime);
+  const reason=q.halted?'HALTED':q.classification!=='REALTIME'?'NOT_REALTIME':
+   !q.complete?'INCOMPLETE':!Number.isFinite(time)||!Number.isFinite(cutoff)||time>Date.parse(q.observedAt)?'INVALID_TIME':
+   !q.fresh?'STALE_AT_READ':cutoff-time>60000?'AGED_DURING_SAMPLE':'FRESH';
+  counts[reason]=(counts[reason]??0)+1;
+ }
+ return counts;
+}
 function sampleSummary(r){
  const options=r.es?.options??[],contracts=options.flatMap(o=>o.quoted);
+ const optionLast=optionEvidence(contracts);
  const daily=source=>{
   const d=r.aaplComparisons?.[source];
   return {matched:d?.matched??0,maxCloseBps:d?.maxCloseBps??null,maxVolumeRelative:d?.maxVolumeRelative??null};
@@ -20,20 +35,24 @@ function sampleSummary(r){
   fresh:r.aaplQuote?.fresh===true,es:r.es?.quote?.classification??'UNKNOWN',esComplete:r.es?.quote?.complete===true,
   esFresh:r.es?.quote?.fresh===true,chains:options.length,options:contracts.length,
   spreads:contracts.filter(q=>q.spreadValid).length,greeks:contracts.filter(q=>q.greeks).length,
-  optionFresh:contracts.filter(q=>q.complete&&q.fresh&&q.classification==='REALTIME'&&!q.halted).length,
+  optionFresh:optionLast.FRESH??0,optionLast,
   iv:contracts.filter(q=>q.impliedVolatility).length,realTime:contracts.filter(q=>q.classification==='REALTIME').length,
   google:daily('google'),yahoo:daily('yahoo')};
 }
 function quoteSummary(q){
- const buckets={};
+ const buckets={},missingReasons={};
  for(const r of q.rows){
   const key=['AUTH_REQUIRED','IBKR_UNAVAILABLE','HALTED','NOT_REALTIME','INCOMPLETE','STALE_OR_INVALID',
    'WRONG_SESSION','MARKET_CLOSED'].includes(r.reason)?r.reason:r.realTime?'FRESH':'OTHER';
   buckets[key]=(buckets[key]??0)+1;
+  if(r.source==='UNAVAILABLE'){
+   const cause=['HALTED','BAR_REJECTED','BAR_EXPIRED','CHART_FAILED','NOT_CHECKED'].includes(r.missingReason)?r.missingReason:'OTHER';
+   missingReasons[cause]=(missingReasons[cause]??0)+1;
+  }
  }
  const age=src=>Math.max(-1,...q.rows.filter(r=>r.source===src).map(r=>r.ageMs));
  return {status:q.status,requested:q.rows.length,ibkr:q.ibkr,google:q.google,missing:q.missing,
-  maxLastAgeMs:age('IBKR_MCP'),maxBarAgeMs:age('GOOGLE_FINANCE_CHART_1M'),buckets};
+  maxLastAgeMs:age('IBKR_MCP'),maxBarAgeMs:age('GOOGLE_FINANCE_CHART_1M'),buckets,missingReasons};
 }
 function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>false,revision,now=Date.now,emit,portfolio=measurePortfolio}){
  const seen=new Set(),captured=new Map();
@@ -96,8 +115,10 @@ function createSchedule({store,collector,tokens,client,equityQuotes,busy=()=>fal
     receipt.sample=sampleSummary(r);
     if(r.universe?.rows)receipt.dailyReasons=reasons(r.universe.rows);
     if(r.status!=='MEASURED')fail('IBKR_SHADOW_SAMPLE_BLOCKED');
-    if(phase==='history'&&r.universe?.rows)
+    if(phase==='history'&&r.universe?.rows){
      receipt.recovery=await recoverHistory({rows:r.universe.rows,collector,client,now,guard,end});
+     receipt.dailyCoverage=coverageSummary(r.universe,receipt.dailyReasons,receipt.recovery);
+    }
    }
    guard();
    receipt.status=receipt.portfolio?.status??'MEASURED';
@@ -155,4 +176,4 @@ function startShadowSchedule({env,collector,tokens,client,store,equityQuotes,bus
  run();
  return runner;
 }
-module.exports={plan,due,createSchedule,startShadowSchedule};
+module.exports={plan,due,createSchedule,startShadowSchedule,sampleSummary,quoteSummary};

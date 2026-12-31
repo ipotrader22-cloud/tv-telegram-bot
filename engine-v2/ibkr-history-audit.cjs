@@ -4,6 +4,9 @@ const {previousSession}=require('../scripts/swing-market-calendar');
 const {history,completedSession}=require('./ibkr-market-data.cjs');
 const {fail,safeCode}=require('./ibkr-mcp-client.cjs');
 const {PRIOR}=require('./ibkr-shadow-plan.cjs');
+const {localET}=require('./market-data-adapter.cjs');
+let firstRequired=PRIOR;
+for(let i=1;i<210;i++)firstRequired=previousSession(firstRequired);
 const blocked=new Set(['IBKR_AUTH_REQUIRED','IBKR_REAUTHORIZATION_REQUIRED','IBKR_RATE_LIMIT','IBKR_RETRY_DEFERRED','IBKR_UPSTREAM_UNAVAILABLE','IBKR_TRANSPORT_FAILED','IBKR_AUTH_CHANGED']);
 const known=new Set(['IBKR_HISTORY_SHAPE','IBKR_HISTORY_VECTORS','IBKR_HISTORY_TIME','IBKR_HISTORY_SESSION',
  'IBKR_HISTORY_DUPLICATE_OR_ORDER','IBKR_HISTORY_DELAY','IBKR_HISTORY_OHLCV','IBKR_TOOL_ERROR',
@@ -25,6 +28,28 @@ function rangeSummary(raw,counts){
  }
  if(max>0)increment(counts,max<=1e-8?'TRACE':max<=0.01000001?'UP_TO_CENT':'OVER_CENT');
 }
+// The legacy magnitude histogram covers the whole response, including a
+// surplus bar or a forming day. Attribute only the primary close failures
+// below. Never turn an extra-bar anomaly into a native pass.
+function closeProfile(raw){
+ let above=0,below=0,extra=0;
+ for(let i=0;i<raw.time.length;i++){
+  const ts=raw.time[i];
+  if(typeof ts!=='string'||!Number.isFinite(Date.parse(ts)))return 'UNCLASSIFIED';
+  const {date}=localET(ts);
+  if(date>PRIOR)continue;
+  const h=raw.high[i],l=raw.low[i],c=raw.close[i];
+  if(![h,l,c].every(v=>Number.isFinite(v)&&v>0)||h<l)return 'UNCLASSIFIED';
+  if(c>=l&&c<=h)continue;
+  if(date<firstRequired)extra++;
+  else if(c>h)above++;
+  else below++;
+ }
+ if(!above&&!below)return extra?'SURPLUS_ONLY':'UNCLASSIFIED';
+ if(above&&below)return 'BOTH_SIDES';
+ if(above)return above===1?'SINGLE_HIGH_BREACH':'REPEATED_HIGH_BREACH';
+ return below===1?'SINGLE_LOW_BREACH':'REPEATED_LOW_BREACH';
+}
 function outcome(h){
  if(h.status==='PASS')return 'PASS';
  if(h.completedBars<200)return 'SHORT_UNDER_200';
@@ -41,6 +66,20 @@ function reasons(rows){
   increment(totals,reason);
  }
  return totals;
+}
+// Reconcile the disjoint cohort counts before publishing any combined total.
+function coverageSummary(universe,counts,recovery){
+ const {attempted,historicalPass,missingHistorical}=universe;
+ const {eligible,hourly,google,unresolved}=recovery;
+ if(![attempted,historicalPass,missingHistorical,eligible,hourly,google,unresolved,...Object.values(counts)]
+     .every(n=>Number.isSafeInteger(n)&&n>=0)||
+    historicalPass+missingHistorical!==attempted||historicalPass!==(counts.PASS??0)||
+    Object.values(counts).reduce((n,v)=>n+v,0)!==attempted||
+    eligible!==(counts.IBKR_HISTORY_OHLCV??0)||hourly+google+unresolved!==eligible)
+  fail('IBKR_AUDIT_COUNTS');
+ return {attempted,native:historicalPass,nativeMissing:missingHistorical,
+  ineligible:missingHistorical-eligible,hourly,google,unresolved,
+  combined:historicalPass+hourly+google,missing:missingHistorical-hourly-google};
 }
 function diagnose(raw,opts){
  try{
@@ -64,7 +103,7 @@ function diagnose(raw,opts){
 async function runAudit({collector,client,guard,now,emit,revision}){
  const u=indexUniverse(),prior=previousSession(PRIOR);
  const totals={revision,membershipHash:u.membership.hash,through:PRIOR,replayThrough:prior,
-  attempted:0,identified:0,received:0,current:{},replay:{},rangeExceptions:{}};
+  attempted:0,identified:0,received:0,current:{},replay:{},rangeExceptions:{},closeFailures:{}};
  const started=now();
  if(u.candidates.length!==518||completedSession(new Date(started).toISOString())!==PRIOR)fail('IBKR_COLLECTION_SESSION_CHANGED');
  const check=()=>{guard();if(now()-started>=35*60000)fail('IBKR_COLLECTION_DEADLINE');};
@@ -86,8 +125,10 @@ async function runAudit({collector,client,guard,now,emit,revision}){
     totals.received++;
     rangeSummary(raw,totals.rangeExceptions);
     const opts={ticker,contractId:id,at:new Date(now()).toISOString()};
-    increment(totals.current,diagnose(raw,opts));
-    // The same payload can contain the last 210 sessions through Friday.
+    const current=diagnose(raw,opts);
+    increment(totals.current,current);
+    if(current==='CLOSE_OUTSIDE_RANGE')increment(totals.closeFailures,closeProfile(raw));
+    // The same payload can include the preceding session window.
     // This is a retrospective comparison only, never an original receipt.
     increment(totals.replay,diagnose(raw,{...opts,at:prior+'T22:00:00Z'}));
    }
@@ -96,8 +137,9 @@ async function runAudit({collector,client,guard,now,emit,revision}){
   if(totals.attempted%65===0)emit('AUDIT_PROGRESS',structuredClone(totals));
  }
  check();
- if(Object.values(totals.current).reduce((n,x)=>n+x,0)!==totals.attempted||
+ if(Object.values(totals.closeFailures).reduce((n,x)=>n+x,0)!==(totals.current.CLOSE_OUTSIDE_RANGE??0)||
+  Object.values(totals.current).reduce((n,x)=>n+x,0)!==totals.attempted||
   Object.values(totals.replay).reduce((n,x)=>n+x,0)!==totals.received)fail('IBKR_AUDIT_COUNTS');
  return totals;
 }
-module.exports={diagnose,runAudit,reasons};
+module.exports={diagnose,runAudit,reasons,coverageSummary,closeProfile};

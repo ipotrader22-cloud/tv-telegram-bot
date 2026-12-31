@@ -1,3 +1,14 @@
+## December 31, 2026 - Draft IBKR acceptance diagnostics
+
+Handbook update required: YES. Read the [reconciliation and proposed checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md)
+and [diagnostic contract](ADR_IBKR_MARKET_DATA_SERVICE.md#december-31-2026---isolated-rehearsal-diagnostics-draft).
+The December 22 test has expired. Health checks alone do not collect quotes.
+Google remains primary. Use dailyCoverage to reconcile native and fallback
+totals, closeFailures for the audit, hourlyOutcomes and googleOutcomes for
+recovery, missingReasons for equity gaps and optionLast for chain freshness.
+The replacement process can wait longer for an already-running refresh.
+A stranded claim still needs new consent. Do not replay the exchange.
+
 ## December 22, 2026 - IBKR shadow run and ongoing health checks
 
 Handbook update required: YES. The [staging ADR](ADR_IBKR_MARKET_DATA_SERVICE.md#december-22-2026-rehearsal)

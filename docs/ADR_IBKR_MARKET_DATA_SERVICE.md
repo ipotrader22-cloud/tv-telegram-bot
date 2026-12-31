@@ -1,5 +1,34 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## December 31, 2026 - Isolated rehearsal diagnostics (draft)
+
+The [December 22 reconciliation and January 4 checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md)
+separate recorded observations from hypotheses. The expired plan stays expired.
+This change neither arms another session nor authorizes deployment.
+
+* Check native pass, failure, eligible and recovery totals for each measured
+  batch. Block inconsistent results. The raw batch receipt precedes recovery.
+  Keep native, experimental hourly and Google totals disjoint. Record only
+  aggregate reason counts. Budget-limited hourly candidates can still use a
+  whole Google series if the existing Google budget allows it.
+* Classify close failures within the required window separately from the
+  legacy histogram over all returned bars. An outlier outside the required
+  window is diagnostic evidence only. Keep the strict native rejection.
+* Re-evaluate the basket after every chart read. Each symbol can use at most
+  one chart request under the existing deadline. Never replace a known halt.
+  Count missing references separately from successful fallback. Compare option
+  LAST ages at the final chain snapshot. Spread, Greek and IV presence do
+  not establish the timestamps of those fields.
+* If startup encounters an in-flight claim, poll the same marker with 22.5
+  seconds of total scheduled waits plus bounded store reads. This covers one
+  normal 20-second exchange deadline and a short commit margin. Only a valid
+  committed envelope enables recovery. An abandoned claim, denied exchange
+  or ambiguous timeout cannot be replayed. Never clear a claim to force a retry.
+
+No new broker methods, scope, secrets, storage formats, financial consumers
+or public endpoints. Discard the draft to roll back. If later released,
+revert through the IBKR staging branch only, preserving grants and markers.
+
 ## December 22, 2026 rehearsal
 
 December 15 recorded 29 of 54 slots through noon ET. A free instance can

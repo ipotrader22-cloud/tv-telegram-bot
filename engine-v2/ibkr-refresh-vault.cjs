@@ -89,7 +89,9 @@ function createVault({store,key,audit=()=>{},wait=ms=>new Promise(resolve=>setTi
    // Wait only for a *new ciphertext*. A ticket is never a reusable grant.
    if(startup&&record?.startsWith('claimed.')){
     const initial=record;
-    for(const delay of [500,1000,2000]){
+    // Cover one 20s OAuth request plus a short commit margin. Only read
+    // the marker. A timeout never authorizes a second exchange.
+    for(const delay of [500,1000,2000,4000,5000,5000,5000]){
      await wait(delay);record=await read();
      if(record!==initial)break;
     }

@@ -75,7 +75,7 @@ function project(batch,at){
  const ctx=market(at);
  if(batch.day!==ctx.day||batch.live!==ctx.live||at<batch.started)fail('IBKR_COLLECTION_SESSION_CHANGED');
  if(batch.portfolioDate!==ctx.day&&localET(stamp(at)).minute>605)fail('IBKR_COLLECTION_SESSION_CHANGED');
- const rows=batch.items.map(({ticker,quote,reason,google})=>{
+ const rows=batch.items.map(({ticker,quote,reason,google,fallbackFailure})=>{
   const why=reason||primaryReason(quote,ctx,at);
   if(!why)return {ticker,source:'IBKR_MCP',kind:'LAST',price:quote.last,timestamp:quote.sourceTime,
    ageMs:at-Date.parse(quote.sourceTime),realTime:true,indicative:false,bid:quote.bid,ask:quote.ask,
@@ -84,7 +84,8 @@ function project(batch,at){
    const ageMs=at-Date.parse(google.timestamp);
    if(ageMs>=0&&(!ctx.live||ageMs<=300000))return {ticker,...google,ageMs,reason:why};
   }
-  return {ticker,source:'UNAVAILABLE',reason:why,realTime:false,price:null};
+  const missingReason=why==='HALTED'?'HALTED':google?'BAR_EXPIRED':fallbackFailure||'NOT_CHECKED';
+  return {ticker,source:'UNAVAILABLE',reason:why,missingReason,realTime:false,price:null};
  });
  const ibkr=rows.filter(x=>x.realTime).length,google=rows.filter(x=>x.source==='GOOGLE_FINANCE_CHART_1M').length;
  const missing=rows.length-ibkr-google;
@@ -126,23 +127,27 @@ function createEquityQuotes({collector,tokens,fetchFn=fetch,now=()=>Date.now(),r
     }
    }
    // Never borrow Google as a trade, a bid/ask or a replacement for a halt.
-   // One additional pass covers quotes that aged out during the first pass.
-   for(let pass=0;pass<2;pass++){
-    for(const row of items){
-     check();
-     const why=row.reason||primaryReason(row.quote,ctx,now());
-     if(!why||why==='HALTED'||row.checked)continue;
-     row.checked=true;
-     const cutoff=now();
-     try{
-      const series=await chart.getMinuteHistory({ticker:row.ticker,fromDate:ctx.day,throughDate:ctx.day});
-      row.google=googleReference(series,row.ticker,ctx,cutoff);
-     }catch{/* Leave this symbol unavailable. */}
-    }
+   // Re-evaluate at one common cutoff after each slow read. Each symbol
+   // can consume at most one chart request, including failures.
+   let cutoff;
+   for(;;){
+    check();
+    cutoff=now();
+    const row=items.find(item=>{
+     if(item.checked)return false;
+     const why=item.reason||primaryReason(item.quote,ctx,cutoff);
+     return why&&why!=='HALTED';
+    });
+    if(!row)break;
+    row.checked=true;
+    try{
+     const series=await chart.getMinuteHistory({ticker:row.ticker,fromDate:ctx.day,throughDate:ctx.day});
+     row.google=googleReference(series,row.ticker,ctx,cutoff);
+     if(!row.google)row.fallbackFailure='BAR_REJECTED';
+    }catch{row.fallbackFailure='CHART_FAILED';}
    }
-   check();
    const next={...ctx,portfolioDate:feed.snapshot_date,items,started};
-   const result=project(next,now());
+   const result=project(next,cutoff);
    batch=next;
    return result;
   }catch(e){

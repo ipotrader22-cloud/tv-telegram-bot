@@ -115,3 +115,18 @@ test('single flight and disconnect discard late quote responses',async()=>{
  reader.clear();resolve(feed());await assert.rejects(first,{code:'IBKR_AUTH_CHANGED'});
  assert.equal(reader.status().status,'NOT_RUN');
 });
+
+test('a third expiring LAST still gets one fallback, never a retry or a stale projection',async()=>{
+ let current=time;
+ const fallbacks=[];
+ // PG is stale initially. Reading PG ages DIS, then DIS ages AAPL.
+ let i=0;
+ const ages=[45000,55000,65000];
+ const reader=createEquityQuotes({collector:{equityId:async()=>1,equityQuote:async()=>primary(time,ages[i++])},
+  tokens:{status:()=>({expiresAt:stamp(time+600000)})},now:()=>current,
+  read:async()=>({...feed(),candidates:[{ticker:'DIS'},{ticker:'PG'}]}),
+  chart:{getMinuteHistory:async({ticker})=>{fallbacks.push(ticker);current+=10000;return series(ticker);}}});
+ const r=await reader.run();
+ assert.deepEqual(fallbacks,['PG','DIS','AAPL']);
+ assert.equal(r.google,3);assert.equal(r.missing,0);assert.equal(r.ibkr,0);
+});

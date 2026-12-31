@@ -2,9 +2,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {audit,plan,due}=require('./ibkr-shadow-plan.cjs');
-const {createSchedule}=require('./ibkr-shadow-schedule.cjs');
+const {createSchedule,quoteSummary,sampleSummary}=require('./ibkr-shadow-schedule.cjs');
 const {createProviderHealth}=require('./ibkr-provider-health.cjs');
-const {diagnose,runAudit,reasons}=require('./ibkr-history-audit.cjs');
+const {diagnose,runAudit,reasons,coverageSummary,closeProfile}=require('./ibkr-history-audit.cjs');
 const {DataError}=require('./ibkr-mcp-client.cjs');
 const observed=Date.parse('2026-12-22T10:30:00Z');
 const raw={time:['2026-12-21T14:30:00Z'],open:[2],high:[3],low:[1],close:[2],volume:[1],source:'Last',chart_step:86400};
@@ -53,6 +53,7 @@ test('518 members in a single daily audit, one payload for both dates and seven 
  assert.equal(result.replay.SHORT_UNDER_200,513);assert.equal(result.replayThrough,'2026-12-18');
  assert.equal(result.current.CLOSE_OUTSIDE_RANGE,1);
  assert.deepEqual(result.rangeExceptions,{UP_TO_CENT:1});
+ assert.deepEqual(result.closeFailures,{SINGLE_HIGH_BREACH:1});
  assert.deepEqual(progress,[65,130,195,260,325,390,455]);assert.doesNotMatch(JSON.stringify(result),/AAPL|price|volume/);
 });
 test('auth outage still measures fallback exactly once and omits symbols and prices from receipts',async()=>{
@@ -66,4 +67,61 @@ test('auth outage still measures fallback exactly once and omits symbols and pri
  await runner.tick();await runner.tick();
  assert.equal(calls,1);assert.equal(log.at(-1).quotes.google,1);assert.equal(log.at(-1).quotes.buckets.AUTH_REQUIRED,1);
  assert.equal(log[0].kind,'AUTH_REQUIRED');assert.doesNotMatch(JSON.stringify(log),/AAPL|123.45/);
+});
+
+test('Dec 22 retained totals distinguish OHLCV failures, missing native and combined shortfalls',()=>{
+ const counts={PASS:325,IBKR_HISTORY_OHLCV:185,IDENTITY_BLOCKED:5,MISSING_SESSION:1,SHORT_UNDER_200:1,OTHER_ERROR:1};
+ const u={attempted:518,historicalPass:325,missingHistorical:193};
+ const r={eligible:185,hourly:0,google:175,unresolved:10};
+ assert.deepEqual(coverageSummary(u,counts,r),{attempted:518,native:325,nativeMissing:193,
+  ineligible:8,hourly:0,google:175,unresolved:10,combined:500,missing:18});
+ for(const bad of [{google:176},{eligible:193},{hourly:-1,google:176},{unresolved:NaN}])
+  assert.throws(()=>coverageSummary(u,counts,{...r,...bad}),{code:'IBKR_AUDIT_COUNTS'});
+ assert.throws(()=>coverageSummary(u,{...counts,OTHER_ERROR:0},r),{code:'IBKR_AUDIT_COUNTS'});
+ assert.throws(()=>coverageSummary({...u,missingHistorical:185},counts,r),{code:'IBKR_AUDIT_COUNTS'});
+});
+test('range evidence distinguishes surplus, repeated and mixed closes without repairing bars',()=>{
+ const data={time:['2026-01-05','2026-12-18','2026-12-21'].map(x=>x+'T14:30:00Z'),
+  high:[3,3,3],low:[1,1,1],close:[4,2,2]};
+ assert.equal(closeProfile(data),'SURPLUS_ONLY');
+ data.close=[2,4,5];assert.equal(closeProfile(data),'REPEATED_HIGH_BREACH');
+ data.close=[2,0.5,4];assert.equal(closeProfile(data),'BOTH_SIDES');
+ const bad={...raw,close:[4]};
+ assert.equal(diagnose(bad,{ticker:'AAPL',contractId:265598,at:new Date(observed).toISOString()}),'CLOSE_OUTSIDE_RANGE');
+});
+test('two chains use a common snapshot cutoff and differentiate delayed, stale and missing LAST',()=>{
+ const at='2026-12-22T15:00:00Z',q={classification:'REALTIME',fresh:true,complete:true,observedAt:at,sourceTime:at};
+ const result=sampleSummary({es:{options:[
+  {quoted:[q,{...q,fresh:false,sourceTime:'2026-12-22T14:58:00Z'},{...q,halted:true},{...q,sourceTime:null}]},
+  {quoted:[{...q,observedAt:'2026-12-22T15:01:01Z',sourceTime:'2026-12-22T15:00:01Z'},
+   {...q,classification:'DELAYED'},{...q,complete:false},{...q,sourceTime:'2026-12-22T15:00:05Z'}]}
+ ]}});
+ assert.equal(result.options,8);assert.equal(result.optionFresh,1);
+ assert.deepEqual(result.optionLast,{AGED_DURING_SAMPLE:1,STALE_AT_READ:1,HALTED:1,INVALID_TIME:2,
+  FRESH:1,NOT_REALTIME:1,INCOMPLETE:1});
+ assert.doesNotMatch(JSON.stringify(result),/2026-|sourceTime/);
+});
+test('missing reasons exclude successful fallback and arbitrary provider text',()=>{
+ const q=quoteSummary({missing:2,google:1,ibkr:0,rows:[
+  {source:'UNAVAILABLE',reason:'HALTED',missingReason:'HALTED'},
+  {source:'UNAVAILABLE',reason:'IBKR_UNAVAILABLE',missingReason:'private-provider-body'},
+  {source:'GOOGLE_FINANCE_CHART_1M',ageMs:1500,reason:'STALE_OR_INVALID'}]});
+ assert.deepEqual(q.missingReasons,{HALTED:1,OTHER:1});
+ assert.doesNotMatch(JSON.stringify(q),/private/);
+});
+
+test('history receipt verifies the native count and blocks drift without network calls',async()=>{
+ const rows=[{ticker:'AAPL',daily:{status:'PASS'}},{ticker:'PG',reason:'IBKR_CONTRACT_UNVERIFIED'}];
+ const universe={rows,attempted:2,historicalPass:1,missingHistorical:1};
+ const log=[],metrics=()=>({requests:0,retries:0,sessionResets:0,rateLimited:0});
+ const deps={now:()=>plan[0].start,store:{claimTest:async()=>true},client:{metrics,call:assert.fail},
+  tokens:{status:()=>({expiresAt:'set',renewals:0}),getToken:async()=>{}},
+  collector:{running:()=>false,start:async()=>{},status:()=>({status:'MEASURED',universe})},
+  emit:(k,v)=>{if(k==='RESULT')log.push(v);}};
+ await createSchedule(deps).tick();
+ assert.equal(log[0].status,'MEASURED');assert.equal(log[0].dailyCoverage.missing,1);
+ universe.historicalPass=2;
+ await createSchedule(deps).tick();
+ assert.equal(log[1].status,'BLOCKED');assert.equal(log[1].reason,'IBKR_AUDIT_COUNTS');
+ assert.doesNotMatch(JSON.stringify(log),/AAPL|PG|private/);
 });
