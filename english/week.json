@@ -1,0 +1,1292 @@
+[
+  {
+    "title": "At a café · В кафе",
+    "rule": "I am, you are, he/she/it is. В вопросе ставим глагол перед подлежащим. Для отрицания добавляем not.",
+    "id": "week1-0",
+    "level": 0,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "I ___ hungry.",
+          "am",
+          "am",
+          "is",
+          "are",
+          "Я голоден."
+        ],
+        [
+          "___ this seat free?",
+          "Is",
+          "Am",
+          "Is",
+          "Are",
+          "Это место свободно?"
+        ],
+        [
+          "We ___ ready.",
+          "are",
+          "am",
+          "is",
+          "are",
+          "Мы готовы."
+        ]
+      ],
+      "words": [
+        [
+          "hot",
+          "горячий"
+        ],
+        [
+          "free",
+          "свободный"
+        ],
+        [
+          "hungry",
+          "голодный"
+        ]
+      ],
+      "sounds": [
+        [
+          "free",
+          "/friː/ Долгий гласный"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Is this seat free?",
+            "Это место свободно?"
+          ],
+          [
+            "No, it isn't.",
+            "Нет."
+          ],
+          [
+            "Are these seats free?",
+            "Эти места свободны?"
+          ],
+          [
+            "Yes, they're yours!",
+            "Да, они ваши!"
+          ]
+        ],
+        [
+          [
+            "Are you hungry?",
+            "Ты голоден?"
+          ],
+          [
+            "Yes, I'm very hungry.",
+            "Да, очень."
+          ],
+          [
+            "Is one sandwich enough?",
+            "Одного сэндвича хватит?"
+          ],
+          [
+            "No, two are better!",
+            "Нет, лучше два!"
+          ]
+        ],
+        [
+          [
+            "Is my coffee ready?",
+            "Мой кофе готов?"
+          ],
+          [
+            "Yes, here it is.",
+            "Да, вот он."
+          ],
+          [
+            "Is it hot?",
+            "Он горячий?"
+          ],
+          [
+            "Very hot!",
+            "Очень!"
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "The soup ___ cold.",
+          "is",
+          "am",
+          "is",
+          "are",
+          "Суп холодный."
+        ],
+        [
+          "___ they fresh?",
+          "Are",
+          "Am",
+          "Is",
+          "Are",
+          "Они свежие?"
+        ],
+        [
+          "I ___ not thirsty.",
+          "am",
+          "am",
+          "is",
+          "are",
+          "Я не хочу пить."
+        ]
+      ],
+      "words": [
+        [
+          "ready",
+          "готовый"
+        ],
+        [
+          "cold",
+          "холодный"
+        ],
+        [
+          "fresh",
+          "свежий"
+        ]
+      ],
+      "sounds": [
+        [
+          "hot",
+          "/hɑt/ Лёгкий выдох в начале"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Is the soup cold?",
+            "Суп холодный?"
+          ],
+          [
+            "Yes, it is.",
+            "Да."
+          ],
+          [
+            "Is that a problem?",
+            "Это проблема?"
+          ],
+          [
+            "No, it's gazpacho!",
+            "Нет, это гаспачо!"
+          ]
+        ],
+        [
+          [
+            "Are the muffins fresh?",
+            "Маффины свежие?"
+          ],
+          [
+            "Yes, they're fresh.",
+            "Да, свежие."
+          ],
+          [
+            "How much are they?",
+            "Сколько они стоят?"
+          ],
+          [
+            "They're three dollars each.",
+            "По три доллара."
+          ]
+        ],
+        [
+          [
+            "Is this my tea?",
+            "Это мой чай?"
+          ],
+          [
+            "No, it's mine.",
+            "Нет, мой."
+          ],
+          [
+            "Where's mine?",
+            "Где мой?"
+          ],
+          [
+            "It's next to your cake.",
+            "Рядом с твоим тортом."
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "title": "New neighbors · Новые соседи",
+    "rule": "We и they требуют are. Краткие отрицания — isn't и aren't. В коротком ответе Yes, I am форму am не сокращаем.",
+    "id": "week1-1",
+    "level": 0,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "They ___ new here.",
+          "are",
+          "am",
+          "is",
+          "are",
+          "Они здесь недавно."
+        ],
+        [
+          "___ she friendly?",
+          "Is",
+          "Am",
+          "Is",
+          "Are",
+          "Она дружелюбная?"
+        ],
+        [
+          "I ___ your neighbor.",
+          "am",
+          "am",
+          "is",
+          "are",
+          "Я твой сосед."
+        ]
+      ],
+      "words": [
+        [
+          "new",
+          "новый"
+        ],
+        [
+          "quiet",
+          "тихий"
+        ],
+        [
+          "nearby",
+          "поблизости"
+        ]
+      ],
+      "sounds": [
+        [
+          "new",
+          "/nuː/ Тяните гласный"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Are you new here?",
+            "Ты здесь недавно?"
+          ],
+          [
+            "Yes, I'm Ben.",
+            "Да, я Бен."
+          ],
+          [
+            "I'm Nina. We're neighbors!",
+            "Я Нина. Мы соседи!"
+          ],
+          [
+            "Nice to meet you!",
+            "Приятно познакомиться!"
+          ]
+        ],
+        [
+          [
+            "Is your street quiet?",
+            "Твоя улица тихая?"
+          ],
+          [
+            "Yes, it is.",
+            "Да."
+          ],
+          [
+            "Are the buses noisy?",
+            "Автобусы шумные?"
+          ],
+          [
+            "There aren't any buses!",
+            "Здесь нет автобусов!"
+          ]
+        ],
+        [
+          [
+            "Is that your dog?",
+            "Это твоя собака?"
+          ],
+          [
+            "Yes, she's very friendly.",
+            "Да, она очень дружелюбная."
+          ],
+          [
+            "Is she hungry?",
+            "Она голодная?"
+          ],
+          [
+            "She's always hungry!",
+            "Она всегда голодная!"
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "___ the park open?",
+          "Is",
+          "Am",
+          "Is",
+          "Are",
+          "Парк открыт?"
+        ],
+        [
+          "We ___ upstairs.",
+          "are",
+          "am",
+          "is",
+          "are",
+          "Мы наверху."
+        ],
+        [
+          "I ___ not noisy.",
+          "am",
+          "am",
+          "is",
+          "are",
+          "Я не шумный."
+        ]
+      ],
+      "words": [
+        [
+          "noisy",
+          "шумный"
+        ],
+        [
+          "upstairs",
+          "наверху"
+        ],
+        [
+          "friendly",
+          "дружелюбный"
+        ]
+      ],
+      "sounds": [
+        [
+          "quiet",
+          "/ˈkwaɪət/ Два слога"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Where's the park?",
+            "Где парк?"
+          ],
+          [
+            "It's nearby.",
+            "Он рядом."
+          ],
+          [
+            "Is it open now?",
+            "Сейчас он открыт?"
+          ],
+          [
+            "Yes, until nine.",
+            "Да, до девяти."
+          ]
+        ],
+        [
+          [
+            "Is your apartment upstairs?",
+            "Твоя квартира наверху?"
+          ],
+          [
+            "Yes, on the third floor.",
+            "Да, на третьем этаже."
+          ],
+          [
+            "Is the elevator OK?",
+            "Лифт в порядке?"
+          ],
+          [
+            "No, it's out of order.",
+            "Нет, он сломан."
+          ]
+        ],
+        [
+          [
+            "Are those your boxes?",
+            "Это твои коробки?"
+          ],
+          [
+            "No, mine are blue.",
+            "Нет, мои синие."
+          ],
+          [
+            "Whose boxes are they?",
+            "Чьи это коробки?"
+          ],
+          [
+            "They're the new neighbor's.",
+            "Нового соседа."
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "title": "Lost luggage · Потерянный багаж",
+    "rule": "Для вопросов о прошлом используйте Did + подлежащее + начальная форма. После didn't глагол тоже в начальной форме.",
+    "id": "week1-2",
+    "level": 1,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "Did you ___ my bag?",
+          "see",
+          "see",
+          "saw",
+          "seen",
+          "Вы видели мою сумку?"
+        ],
+        [
+          "We ___ in Miami yesterday.",
+          "landed",
+          "landed",
+          "land",
+          "landing",
+          "Вчера мы приземлились в Майами."
+        ],
+        [
+          "It didn't ___ a tag.",
+          "have",
+          "have",
+          "had",
+          "has",
+          "На ней не было бирки."
+        ]
+      ],
+      "words": [
+        [
+          "bag",
+          "сумка"
+        ],
+        [
+          "tag",
+          "бирка"
+        ],
+        [
+          "flight",
+          "рейс"
+        ]
+      ],
+      "sounds": [
+        [
+          "bag",
+          "/bæɡ/ Не оглушайте g"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Did you see my bag?",
+            "Ты видел мою сумку?"
+          ],
+          [
+            "I saw a red one.",
+            "Я видел красную."
+          ],
+          [
+            "Did it have a yellow tag?",
+            "На ней была жёлтая бирка?"
+          ],
+          [
+            "Yes, it did!",
+            "Да!"
+          ]
+        ],
+        [
+          [
+            "Where did you land?",
+            "Где вы приземлились?"
+          ],
+          [
+            "We landed in Miami.",
+            "В Майами."
+          ],
+          [
+            "Did your bags arrive?",
+            "Багаж прибыл?"
+          ],
+          [
+            "No, they stayed in Dallas.",
+            "Нет, сумки остались в Далласе."
+          ]
+        ],
+        [
+          [
+            "Did you keep the receipt?",
+            "Вы сохранили квитанцию?"
+          ],
+          [
+            "Yes, here it is.",
+            "Да, вот она."
+          ],
+          [
+            "What's your flight number?",
+            "Какой у вас номер рейса?"
+          ],
+          [
+            "It's 204.",
+            "204."
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "I ___ my suitcase yesterday.",
+          "found",
+          "found",
+          "find",
+          "finding",
+          "Вчера я нашёл чемодан."
+        ],
+        [
+          "Did you ___ them?",
+          "call",
+          "call",
+          "called",
+          "calling",
+          "Ты звонил им?"
+        ],
+        [
+          "They ___ it last night.",
+          "sent",
+          "sent",
+          "send",
+          "sending",
+          "Они отправили это вчера вечером."
+        ]
+      ],
+      "words": [
+        [
+          "desk",
+          "стойка"
+        ],
+        [
+          "claim",
+          "получение"
+        ],
+        [
+          "receipt",
+          "квитанция"
+        ]
+      ],
+      "sounds": [
+        [
+          "flight",
+          "/flaɪt/ Слейте f и l"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Where did you go first?",
+            "Куда ты сначала пошёл?"
+          ],
+          [
+            "I went to baggage claim.",
+            "На выдачу багажа."
+          ],
+          [
+            "Did you find your suitcase?",
+            "Чемодан нашёл?"
+          ],
+          [
+            "No, I found my brother!",
+            "Нет, нашёл брата!"
+          ]
+        ],
+        [
+          [
+            "Did you call the airline?",
+            "Ты звонил в авиакомпанию?"
+          ],
+          [
+            "Yes, I called twice.",
+            "Да, дважды."
+          ],
+          [
+            "What did they say?",
+            "Что они сказали?"
+          ],
+          [
+            "They sent my bag to the hotel.",
+            "Сумку отправили в отель."
+          ]
+        ],
+        [
+          [
+            "Did you pack my shoes?",
+            "Ты положил мои туфли?"
+          ],
+          [
+            "No, I didn't.",
+            "Нет."
+          ],
+          [
+            "Where are they?",
+            "Где они?"
+          ],
+          [
+            "They're still at home.",
+            "Они всё ещё дома."
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "title": "A noisy night · Шумная ночь",
+    "rule": "Обычные действия — do или does. Вчерашние события — did. В вопросах после них используйте начальную форму глагола.",
+    "id": "week1-3",
+    "level": 1,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "___ he play every day?",
+          "Does",
+          "Does",
+          "Do",
+          "Is",
+          "Он играет каждый день?"
+        ],
+        [
+          "Did you ___ well?",
+          "sleep",
+          "sleep",
+          "slept",
+          "sleeps",
+          "Ты хорошо спал?"
+        ],
+        [
+          "I ___ loud music last night.",
+          "heard",
+          "heard",
+          "hear",
+          "hearing",
+          "Я слышал громкую музыку вчера ночью."
+        ]
+      ],
+      "words": [
+        [
+          "noise",
+          "шум"
+        ],
+        [
+          "loud",
+          "громкий"
+        ],
+        [
+          "sleep",
+          "сон"
+        ]
+      ],
+      "sounds": [
+        [
+          "wall",
+          "/wɔl/ Округлите губы для w"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Do you hear that noise?",
+            "Ты слышишь этот шум?"
+          ],
+          [
+            "Yes, it's upstairs.",
+            "Да, наверху."
+          ],
+          [
+            "Does it happen often?",
+            "Это часто бывает?"
+          ],
+          [
+            "Only on Fridays.",
+            "Только по пятницам."
+          ]
+        ],
+        [
+          [
+            "Did you sleep well?",
+            "Ты хорошо спал?"
+          ],
+          [
+            "No, I didn't.",
+            "Нет."
+          ],
+          [
+            "Was the music loud?",
+            "Музыка была громкой?"
+          ],
+          [
+            "Even my pillow shook!",
+            "Даже подушка тряслась!"
+          ]
+        ],
+        [
+          [
+            "Who had a party?",
+            "Кто устроил вечеринку?"
+          ],
+          [
+            "Our new neighbors did.",
+            "Наши новые соседи."
+          ],
+          [
+            "Did they invite you?",
+            "Тебя пригласили?"
+          ],
+          [
+            "Yes, but I worked late.",
+            "Да, но я работал допоздна."
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "___ your dogs bark every day?",
+          "Do",
+          "Do",
+          "Does",
+          "Are",
+          "Твои собаки лают каждый день?"
+        ],
+        [
+          "I didn't ___ the wall.",
+          "hit",
+          "hit",
+          "hits",
+          "hitting",
+          "Я не бил по стене."
+        ],
+        [
+          "He ___ the drums every day.",
+          "plays",
+          "plays",
+          "play",
+          "playing",
+          "Он каждый день играет на барабанах."
+        ]
+      ],
+      "words": [
+        [
+          "party",
+          "вечеринка"
+        ],
+        [
+          "wall",
+          "стена"
+        ],
+        [
+          "music",
+          "музыка"
+        ]
+      ],
+      "sounds": [
+        [
+          "noise",
+          "/nɔɪz/ Сохраните звонкий z"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Does your dog bark at night?",
+            "Твоя собака лает ночью?"
+          ],
+          [
+            "No, he sleeps.",
+            "Нет, она спит."
+          ],
+          [
+            "What did I hear last night?",
+            "Что я слышал вчера ночью?"
+          ],
+          [
+            "My ringtone!",
+            "Мой рингтон!"
+          ]
+        ],
+        [
+          [
+            "Did you knock on the wall?",
+            "Ты стучал в стену?"
+          ],
+          [
+            "Yes, three times.",
+            "Да, три раза."
+          ],
+          [
+            "Did they stop?",
+            "Они перестали?"
+          ],
+          [
+            "No, they knocked back.",
+            "Нет, постучали в ответ."
+          ]
+        ],
+        [
+          [
+            "Do you play the drums?",
+            "Ты играешь на барабанах?"
+          ],
+          [
+            "Yes, every day.",
+            "Да, каждый день."
+          ],
+          [
+            "When do you practice?",
+            "Когда ты занимаешься?"
+          ],
+          [
+            "At noon, never at night.",
+            "В полдень, ночью никогда."
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "title": "Job interviews · Собеседования",
+    "rule": "Present Perfect описывает опыт без даты. С законченным временем, например last year, нужен Past Simple.",
+    "id": "week1-4",
+    "level": 2,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "Have you ever ___ a team?",
+          "led",
+          "led",
+          "lead",
+          "leading",
+          "Вы руководили командой?"
+        ],
+        [
+          "She ___ last year.",
+          "left",
+          "left",
+          "leaves",
+          "leaving",
+          "Она ушла в прошлом году."
+        ],
+        [
+          "He has never ___ a deadline.",
+          "missed",
+          "missed",
+          "miss",
+          "missing",
+          "Он ни разу не сорвал срок."
+        ]
+      ],
+      "words": [
+        [
+          "role",
+          "должность"
+        ],
+        [
+          "team",
+          "команда"
+        ],
+        [
+          "shift",
+          "смена"
+        ]
+      ],
+      "sounds": [
+        [
+          "role",
+          "/roʊl/ Гласный меняет звучание"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Have you ever led a team?",
+            "Вы руководили командой?"
+          ],
+          [
+            "Yes, I managed a café last year.",
+            "Да, в прошлом году я управлял кафе."
+          ],
+          [
+            "What was the hardest part?",
+            "Что было труднее всего?"
+          ],
+          [
+            "Covering the morning shift myself.",
+            "Самому выходить в утреннюю смену."
+          ]
+        ],
+        [
+          [
+            "Why did you leave your last job?",
+            "Почему вы ушли с прошлой работы?"
+          ],
+          [
+            "The office moved to Denver.",
+            "Офис переехал в Денвер."
+          ],
+          [
+            "Have you considered remote work?",
+            "Вы рассматривали удалённую работу?"
+          ],
+          [
+            "Yes, but I miss working with people.",
+            "Да, но мне не хватает общения с коллегами."
+          ]
+        ],
+        [
+          [
+            "Have you ever missed a deadline?",
+            "Вы срывали сроки?"
+          ],
+          [
+            "Once, when our server crashed.",
+            "Однажды, когда сервер вышел из строя."
+          ],
+          [
+            "How did you handle it?",
+            "Как вы справились?"
+          ],
+          [
+            "I called the client and agreed on a new date.",
+            "Я позвонил клиенту и согласовал новую дату."
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "They ___ yesterday.",
+          "called",
+          "called",
+          "call",
+          "calling",
+          "Они звонили вчера."
+        ],
+        [
+          "I've already ___ the offer.",
+          "accepted",
+          "accepted",
+          "accept",
+          "accepting",
+          "Я уже принял предложение."
+        ],
+        [
+          "Have you ___ the manager yet?",
+          "met",
+          "met",
+          "meet",
+          "meeting",
+          "Вы уже познакомились с менеджером?"
+        ]
+      ],
+      "words": [
+        [
+          "skills",
+          "навыки"
+        ],
+        [
+          "deadline",
+          "срок"
+        ],
+        [
+          "offer",
+          "предложение"
+        ]
+      ],
+      "sounds": [
+        [
+          "skills",
+          "/skɪlz/ Не теряйте конечный z"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "How many interviews have you had?",
+            "Сколько у тебя было собеседований?"
+          ],
+          [
+            "Three so far.",
+            "Пока три."
+          ],
+          [
+            "Which one went best?",
+            "Какое прошло лучше всего?"
+          ],
+          [
+            "The one I almost canceled.",
+            "То, которое я чуть не отменил."
+          ]
+        ],
+        [
+          [
+            "What skills have you developed?",
+            "Какие навыки вы развили?"
+          ],
+          [
+            "I've learned to train new staff.",
+            "Я научился обучать новичков."
+          ],
+          [
+            "Who trained you?",
+            "А кто обучал вас?"
+          ],
+          [
+            "My first manager did.",
+            "Мой первый руководитель."
+          ]
+        ],
+        [
+          [
+            "Have they made an offer yet?",
+            "Они уже сделали предложение?"
+          ],
+          [
+            "Yes, they called yesterday.",
+            "Да, позвонили вчера."
+          ],
+          [
+            "Did you accept it?",
+            "Ты его принял?"
+          ],
+          [
+            "I asked for a day to think.",
+            "Я попросил день на размышление."
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "title": "Money choices · Финансовые решения",
+    "rule": "В воображаемой ситуации используйте if + Past Simple и would + глагол для результата. I'd означает I would перед начальной формой.",
+    "id": "week1-5",
+    "level": 2,
+    "revision": "1",
+    "classwork": {
+      "grammar": [
+        [
+          "If I ___ rich, I'd travel.",
+          "were",
+          "were",
+          "am",
+          "be",
+          "Будь я богат, я бы путешествовал."
+        ],
+        [
+          "I'd ___ if rent doubled.",
+          "move",
+          "move",
+          "moved",
+          "moving",
+          "Если бы аренда удвоилась, я бы переехал."
+        ],
+        [
+          "If I ___ a raise, I'd save half.",
+          "got",
+          "got",
+          "get",
+          "getting",
+          "При повышении я бы откладывал половину."
+        ]
+      ],
+      "words": [
+        [
+          "budget",
+          "бюджет"
+        ],
+        [
+          "rent",
+          "аренда"
+        ],
+        [
+          "savings",
+          "сбережения"
+        ]
+      ],
+      "sounds": [
+        [
+          "save",
+          "/seɪv/ Конечный v звонкий"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "What would you do if you won a million?",
+            "Что бы ты сделал, если бы выиграл миллион?"
+          ],
+          [
+            "I'd take a year off.",
+            "Я бы взял год отпуска."
+          ],
+          [
+            "Would you travel?",
+            "Ты бы путешествовал?"
+          ],
+          [
+            "Only if my cat came along.",
+            "Только если бы кот поехал со мной."
+          ]
+        ],
+        [
+          [
+            "Would you move if rent went up?",
+            "Ты бы переехал при повышении аренды?"
+          ],
+          [
+            "It depends on the increase.",
+            "Зависит от суммы."
+          ],
+          [
+            "What if it doubled?",
+            "А если бы она удвоилась?"
+          ],
+          [
+            "I'd start packing tonight.",
+            "Я бы сегодня же собрал вещи."
+          ]
+        ],
+        [
+          [
+            "If you got a raise, would you save it?",
+            "Если бы тебе повысили зарплату, ты бы откладывал прибавку?"
+          ],
+          [
+            "I'd save half.",
+            "Я бы откладывал половину."
+          ],
+          [
+            "What about the rest?",
+            "А остальное?"
+          ],
+          [
+            "I'd finally take that trip.",
+            "Я бы наконец поехал в ту поездку."
+          ]
+        ]
+      ]
+    },
+    "homework": {
+      "grammar": [
+        [
+          "Would you ___ a used car?",
+          "buy",
+          "buy",
+          "bought",
+          "buying",
+          "Ты бы купил подержанную машину?"
+        ],
+        [
+          "If we ___ less, we'd save more.",
+          "spent",
+          "spent",
+          "spend",
+          "spending",
+          "Если бы мы тратили меньше, мы бы больше откладывали."
+        ],
+        [
+          "I'd ___ you the money.",
+          "lend",
+          "lend",
+          "lent",
+          "lending",
+          "Я бы одолжил тебе деньги."
+        ]
+      ],
+      "words": [
+        [
+          "raise",
+          "прибавка"
+        ],
+        [
+          "trip",
+          "поездка"
+        ],
+        [
+          "deal",
+          "сделка"
+        ]
+      ],
+      "sounds": [
+        [
+          "raise",
+          "/reɪz/ Конечный звук как в zoo"
+        ]
+      ],
+      "dialogues": [
+        [
+          [
+            "Would you buy a used car?",
+            "Ты бы купил подержанную машину?"
+          ],
+          [
+            "Only if a mechanic checked it.",
+            "Только после проверки механиком."
+          ],
+          [
+            "What if the seller refused?",
+            "А если бы продавец отказался?"
+          ],
+          [
+            "I'd walk away.",
+            "Я бы отказался от покупки."
+          ]
+        ],
+        [
+          [
+            "If you had less money, what would you cut?",
+            "Если бы денег стало меньше, на чём бы ты сэкономил?"
+          ],
+          [
+            "I'd cancel my gym membership.",
+            "Я бы отказался от абонемента в зал."
+          ],
+          [
+            "Would you still exercise?",
+            "Ты бы продолжал тренироваться?"
+          ],
+          [
+            "Sure, the beach is free.",
+            "Конечно, пляж бесплатный."
+          ]
+        ],
+        [
+          [
+            "Would you lend a friend money?",
+            "Ты бы одолжил деньги другу?"
+          ],
+          [
+            "Only if I could afford to lose it.",
+            "Только сумму, которую могу потерять."
+          ],
+          [
+            "What if it were your best friend?",
+            "А если бы это был лучший друг?"
+          ],
+          [
+            "I'd give it as a gift.",
+            "Я бы подарил эти деньги."
+          ]
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,1942 @@
+{
+  "bank": [
+    {
+      "q": "I ___ happy.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am happy."
+    },
+    {
+      "q": "I ___ happy. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not happy."
+    },
+    {
+      "q": "___ I happy?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I happy?"
+    },
+    {
+      "q": "I ___ tired.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am tired."
+    },
+    {
+      "q": "I ___ tired. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not tired."
+    },
+    {
+      "q": "___ I tired?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I tired?"
+    },
+    {
+      "q": "I ___ ready.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am ready."
+    },
+    {
+      "q": "I ___ ready. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not ready."
+    },
+    {
+      "q": "___ I ready?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I ready?"
+    },
+    {
+      "q": "I ___ hungry.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am hungry."
+    },
+    {
+      "q": "I ___ hungry. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not hungry."
+    },
+    {
+      "q": "___ I hungry?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I hungry?"
+    },
+    {
+      "q": "I ___ busy.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am busy."
+    },
+    {
+      "q": "I ___ busy. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not busy."
+    },
+    {
+      "q": "___ I busy?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I busy?"
+    },
+    {
+      "q": "I ___ cold.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am cold."
+    },
+    {
+      "q": "I ___ cold. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not cold."
+    },
+    {
+      "q": "___ I cold?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I cold?"
+    },
+    {
+      "q": "I ___ nervous.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am nervous."
+    },
+    {
+      "q": "I ___ nervous. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not nervous."
+    },
+    {
+      "q": "___ I nervous?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I nervous?"
+    },
+    {
+      "q": "I ___ friendly.",
+      "answer": "am",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "I am friendly."
+    },
+    {
+      "q": "I ___ friendly. (negative)",
+      "answer": "am not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "I am not friendly."
+    },
+    {
+      "q": "___ I friendly?",
+      "answer": "Am",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Am I friendly?"
+    },
+    {
+      "q": "You ___ happy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are happy."
+    },
+    {
+      "q": "You ___ happy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not happy."
+    },
+    {
+      "q": "___ you happy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you happy?"
+    },
+    {
+      "q": "You ___ tired.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are tired."
+    },
+    {
+      "q": "You ___ tired. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not tired."
+    },
+    {
+      "q": "___ you tired?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you tired?"
+    },
+    {
+      "q": "You ___ ready.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are ready."
+    },
+    {
+      "q": "You ___ ready. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not ready."
+    },
+    {
+      "q": "___ you ready?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you ready?"
+    },
+    {
+      "q": "You ___ hungry.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are hungry."
+    },
+    {
+      "q": "You ___ hungry. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not hungry."
+    },
+    {
+      "q": "___ you hungry?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you hungry?"
+    },
+    {
+      "q": "You ___ busy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are busy."
+    },
+    {
+      "q": "You ___ busy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not busy."
+    },
+    {
+      "q": "___ you busy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you busy?"
+    },
+    {
+      "q": "You ___ cold.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are cold."
+    },
+    {
+      "q": "You ___ cold. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not cold."
+    },
+    {
+      "q": "___ you cold?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you cold?"
+    },
+    {
+      "q": "You ___ nervous.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are nervous."
+    },
+    {
+      "q": "You ___ nervous. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not nervous."
+    },
+    {
+      "q": "___ you nervous?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you nervous?"
+    },
+    {
+      "q": "You ___ friendly.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "You are friendly."
+    },
+    {
+      "q": "You ___ friendly. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "You are not friendly."
+    },
+    {
+      "q": "___ you friendly?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are you friendly?"
+    },
+    {
+      "q": "He ___ happy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is happy."
+    },
+    {
+      "q": "He ___ happy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not happy."
+    },
+    {
+      "q": "___ he happy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he happy?"
+    },
+    {
+      "q": "He ___ tired.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is tired."
+    },
+    {
+      "q": "He ___ tired. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not tired."
+    },
+    {
+      "q": "___ he tired?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he tired?"
+    },
+    {
+      "q": "He ___ ready.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is ready."
+    },
+    {
+      "q": "He ___ ready. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not ready."
+    },
+    {
+      "q": "___ he ready?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he ready?"
+    },
+    {
+      "q": "He ___ hungry.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is hungry."
+    },
+    {
+      "q": "He ___ hungry. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not hungry."
+    },
+    {
+      "q": "___ he hungry?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he hungry?"
+    },
+    {
+      "q": "He ___ busy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is busy."
+    },
+    {
+      "q": "He ___ busy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not busy."
+    },
+    {
+      "q": "___ he busy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he busy?"
+    },
+    {
+      "q": "He ___ cold.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is cold."
+    },
+    {
+      "q": "He ___ cold. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not cold."
+    },
+    {
+      "q": "___ he cold?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he cold?"
+    },
+    {
+      "q": "He ___ nervous.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is nervous."
+    },
+    {
+      "q": "He ___ nervous. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not nervous."
+    },
+    {
+      "q": "___ he nervous?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he nervous?"
+    },
+    {
+      "q": "He ___ friendly.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "He is friendly."
+    },
+    {
+      "q": "He ___ friendly. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "He is not friendly."
+    },
+    {
+      "q": "___ he friendly?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is he friendly?"
+    },
+    {
+      "q": "She ___ happy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is happy."
+    },
+    {
+      "q": "She ___ happy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not happy."
+    },
+    {
+      "q": "___ she happy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she happy?"
+    },
+    {
+      "q": "She ___ tired.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is tired."
+    },
+    {
+      "q": "She ___ tired. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not tired."
+    },
+    {
+      "q": "___ she tired?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she tired?"
+    },
+    {
+      "q": "She ___ ready.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is ready."
+    },
+    {
+      "q": "She ___ ready. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not ready."
+    },
+    {
+      "q": "___ she ready?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she ready?"
+    },
+    {
+      "q": "She ___ hungry.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is hungry."
+    },
+    {
+      "q": "She ___ hungry. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not hungry."
+    },
+    {
+      "q": "___ she hungry?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she hungry?"
+    },
+    {
+      "q": "She ___ busy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is busy."
+    },
+    {
+      "q": "She ___ busy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not busy."
+    },
+    {
+      "q": "___ she busy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she busy?"
+    },
+    {
+      "q": "She ___ cold.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is cold."
+    },
+    {
+      "q": "She ___ cold. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not cold."
+    },
+    {
+      "q": "___ she cold?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she cold?"
+    },
+    {
+      "q": "She ___ nervous.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is nervous."
+    },
+    {
+      "q": "She ___ nervous. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not nervous."
+    },
+    {
+      "q": "___ she nervous?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she nervous?"
+    },
+    {
+      "q": "She ___ friendly.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "She is friendly."
+    },
+    {
+      "q": "She ___ friendly. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "She is not friendly."
+    },
+    {
+      "q": "___ she friendly?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is she friendly?"
+    },
+    {
+      "q": "We ___ happy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are happy."
+    },
+    {
+      "q": "We ___ happy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not happy."
+    },
+    {
+      "q": "___ we happy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we happy?"
+    },
+    {
+      "q": "We ___ tired.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are tired."
+    },
+    {
+      "q": "We ___ tired. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not tired."
+    },
+    {
+      "q": "___ we tired?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we tired?"
+    },
+    {
+      "q": "We ___ ready.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are ready."
+    },
+    {
+      "q": "We ___ ready. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not ready."
+    },
+    {
+      "q": "___ we ready?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we ready?"
+    },
+    {
+      "q": "We ___ hungry.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are hungry."
+    },
+    {
+      "q": "We ___ hungry. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not hungry."
+    },
+    {
+      "q": "___ we hungry?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we hungry?"
+    },
+    {
+      "q": "We ___ busy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are busy."
+    },
+    {
+      "q": "We ___ busy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not busy."
+    },
+    {
+      "q": "___ we busy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we busy?"
+    },
+    {
+      "q": "We ___ cold.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are cold."
+    },
+    {
+      "q": "We ___ cold. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not cold."
+    },
+    {
+      "q": "___ we cold?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we cold?"
+    },
+    {
+      "q": "We ___ nervous.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are nervous."
+    },
+    {
+      "q": "We ___ nervous. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not nervous."
+    },
+    {
+      "q": "___ we nervous?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we nervous?"
+    },
+    {
+      "q": "We ___ friendly.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "We are friendly."
+    },
+    {
+      "q": "We ___ friendly. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "We are not friendly."
+    },
+    {
+      "q": "___ we friendly?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are we friendly?"
+    },
+    {
+      "q": "They ___ happy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are happy."
+    },
+    {
+      "q": "They ___ happy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not happy."
+    },
+    {
+      "q": "___ they happy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they happy?"
+    },
+    {
+      "q": "They ___ tired.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are tired."
+    },
+    {
+      "q": "They ___ tired. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not tired."
+    },
+    {
+      "q": "___ they tired?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they tired?"
+    },
+    {
+      "q": "They ___ ready.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are ready."
+    },
+    {
+      "q": "They ___ ready. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not ready."
+    },
+    {
+      "q": "___ they ready?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they ready?"
+    },
+    {
+      "q": "They ___ hungry.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are hungry."
+    },
+    {
+      "q": "They ___ hungry. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not hungry."
+    },
+    {
+      "q": "___ they hungry?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they hungry?"
+    },
+    {
+      "q": "They ___ busy.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are busy."
+    },
+    {
+      "q": "They ___ busy. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not busy."
+    },
+    {
+      "q": "___ they busy?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they busy?"
+    },
+    {
+      "q": "They ___ cold.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are cold."
+    },
+    {
+      "q": "They ___ cold. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not cold."
+    },
+    {
+      "q": "___ they cold?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they cold?"
+    },
+    {
+      "q": "They ___ nervous.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are nervous."
+    },
+    {
+      "q": "They ___ nervous. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not nervous."
+    },
+    {
+      "q": "___ they nervous?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they nervous?"
+    },
+    {
+      "q": "They ___ friendly.",
+      "answer": "are",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "They are friendly."
+    },
+    {
+      "q": "They ___ friendly. (negative)",
+      "answer": "are not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "They are not friendly."
+    },
+    {
+      "q": "___ they friendly?",
+      "answer": "Are",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Are they friendly?"
+    },
+    {
+      "q": "It ___ happy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is happy."
+    },
+    {
+      "q": "It ___ happy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not happy."
+    },
+    {
+      "q": "___ it happy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it happy?"
+    },
+    {
+      "q": "It ___ tired.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is tired."
+    },
+    {
+      "q": "It ___ tired. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not tired."
+    },
+    {
+      "q": "___ it tired?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it tired?"
+    },
+    {
+      "q": "It ___ ready.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is ready."
+    },
+    {
+      "q": "It ___ ready. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not ready."
+    },
+    {
+      "q": "___ it ready?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it ready?"
+    },
+    {
+      "q": "It ___ hungry.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is hungry."
+    },
+    {
+      "q": "It ___ hungry. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not hungry."
+    },
+    {
+      "q": "___ it hungry?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it hungry?"
+    },
+    {
+      "q": "It ___ busy.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is busy."
+    },
+    {
+      "q": "It ___ busy. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not busy."
+    },
+    {
+      "q": "___ it busy?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it busy?"
+    },
+    {
+      "q": "It ___ cold.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is cold."
+    },
+    {
+      "q": "It ___ cold. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not cold."
+    },
+    {
+      "q": "___ it cold?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it cold?"
+    },
+    {
+      "q": "It ___ nervous.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is nervous."
+    },
+    {
+      "q": "It ___ nervous. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not nervous."
+    },
+    {
+      "q": "___ it nervous?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it nervous?"
+    },
+    {
+      "q": "It ___ friendly.",
+      "answer": "is",
+      "opts": [
+        "am",
+        "is",
+        "are"
+      ],
+      "full": "It is friendly."
+    },
+    {
+      "q": "It ___ friendly. (negative)",
+      "answer": "is not",
+      "opts": [
+        "am not",
+        "is not",
+        "are not"
+      ],
+      "full": "It is not friendly."
+    },
+    {
+      "q": "___ it friendly?",
+      "answer": "Is",
+      "opts": [
+        "Am",
+        "Is",
+        "Are"
+      ],
+      "full": "Is it friendly?"
+    }
+  ],
+  "translations": [
+    [
+      "Я счастлив.",
+      "I am happy."
+    ],
+    [
+      "Она устала.",
+      "She is tired."
+    ],
+    [
+      "Мы готовы.",
+      "We are ready."
+    ],
+    [
+      "Они голодны.",
+      "They are hungry."
+    ],
+    [
+      "Он не занят.",
+      "He is not busy."
+    ],
+    [
+      "Ты готов?",
+      "Are you ready?"
+    ],
+    [
+      "Она дружелюбная?",
+      "Is she friendly?"
+    ],
+    [
+      "Я не голоден.",
+      "I am not hungry."
+    ],
+    [
+      "Мы не устали.",
+      "We are not tired."
+    ],
+    [
+      "Они заняты?",
+      "Are they busy?"
+    ],
+    [
+      "Это дорого.",
+      "It is expensive."
+    ],
+    [
+      "Он дома?",
+      "Is he at home?"
+    ]
+  ],
+  "dialogues": [
+    [
+      "Nice to meet you",
+      [
+        "Hi! I’m Alex.",
+        "Привет! Я Алекс."
+      ],
+      [
+        "I’m Maria. Nice to meet you!",
+        "Я Мария. Приятно познакомиться!"
+      ],
+      [
+        "Where are you from?",
+        "Откуда ты?"
+      ],
+      [
+        "I’m from Brazil.",
+        "Я из Бразилии."
+      ],
+      [
+        "Are you new here?",
+        "Ты здесь новенькая?"
+      ],
+      [
+        "Yes, I am.",
+        "Да."
+      ]
+    ],
+    [
+      "Restaurant",
+      [
+        "Are you ready?",
+        "Вы готовы?"
+      ],
+      [
+        "Yes, I’m hungry.",
+        "Да, я голоден."
+      ],
+      [
+        "The chicken is very good.",
+        "Курица очень вкусная."
+      ],
+      [
+        "Is it spicy?",
+        "Она острая?"
+      ],
+      [
+        "No, it isn’t.",
+        "Нет."
+      ],
+      [
+        "Great!",
+        "Отлично!"
+      ]
+    ],
+    [
+      "Apartment",
+      [
+        "Is your apartment big?",
+        "Твоя квартира большая?"
+      ],
+      [
+        "No, but it’s comfortable.",
+        "Нет, но она уютная."
+      ],
+      [
+        "Are your neighbors friendly?",
+        "Твои соседи дружелюбные?"
+      ],
+      [
+        "Yes, they are.",
+        "Да."
+      ]
+    ],
+    [
+      "Clothing store",
+      [
+        "How much is this dress?",
+        "Сколько стоит это платье?"
+      ],
+      [
+        "It’s twenty dollars.",
+        "Двадцать долларов."
+      ],
+      [
+        "Is it a small?",
+        "Оно размера S?"
+      ],
+      [
+        "Yes, it is.",
+        "Да."
+      ]
+    ],
+    [
+      "Beach",
+      [
+        "It’s hot today!",
+        "Сегодня жарко!"
+      ],
+      [
+        "Yes, I’m thirsty.",
+        "Да, я хочу пить."
+      ],
+      [
+        "Is the water cold?",
+        "Вода холодная?"
+      ],
+      [
+        "No, it’s warm.",
+        "Нет, она тёплая."
+      ]
+    ],
+    [
+      "Hotel",
+      [
+        "Is my room ready?",
+        "Мой номер готов?"
+      ],
+      [
+        "Yes, it is.",
+        "Да."
+      ],
+      [
+        "Is breakfast free?",
+        "Завтрак бесплатный?"
+      ],
+      [
+        "Yes, it is.",
+        "Да."
+      ]
+    ],
+    [
+      "Bad day",
+      [
+        "How are you?",
+        "Как ты?"
+      ],
+      [
+        "I’m tired.",
+        "Я устал."
+      ],
+      [
+        "Are you sick?",
+        "Ты болен?"
+      ],
+      [
+        "No, I’m not.",
+        "Нет."
+      ]
+    ],
+    [
+      "Neighbor",
+      [
+        "Who is that man?",
+        "Кто этот мужчина?"
+      ],
+      [
+        "He’s my neighbor.",
+        "Он мой сосед."
+      ],
+      [
+        "Is he friendly?",
+        "Он дружелюбный?"
+      ],
+      [
+        "No, he’s strange.",
+        "Нет, он странный."
+      ]
+    ],
+    [
+      "Airport",
+      [
+        "Is this Gate 15?",
+        "Это выход 15?"
+      ],
+      [
+        "No, it’s Gate 16.",
+        "Нет, это выход 16."
+      ],
+      [
+        "Where is Gate 15?",
+        "Где выход 15?"
+      ],
+      [
+        "It’s over there.",
+        "Он вон там."
+      ]
+    ],
+    [
+      "Blind date",
+      [
+        "Are you Jessica?",
+        "Ты Джессика?"
+      ],
+      [
+        "Yes, I am.",
+        "Да."
+      ],
+      [
+        "Are you nervous?",
+        "Ты нервничаешь?"
+      ],
+      [
+        "Yes, a little.",
+        "Да, немного."
+      ]
+    ]
+  ]
+}

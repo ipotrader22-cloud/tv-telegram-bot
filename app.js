@@ -27,6 +27,10 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.text({ type: '*/*', limit: '2mb' }));
 
+require('./english/routes')(app, req =>
+  readSignedSession(parseCookies(req).vixale_admin_key)?.role === 'admin'
+);
+
 const TOKEN = process.env.TELEGRAM_TOKEN;
 const CHAT_ID = process.env.CHAT_ID;
 // Private admin chat for website leads/forms. Use numeric Telegram chat_id, not @username.

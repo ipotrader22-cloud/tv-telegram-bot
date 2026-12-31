@@ -4492,3 +4492,22 @@ To rebuild the private editor, run npm ci and npm run build inside
 lib/portfolio-2027. Commit editor.bundle.js with its sources. Production
 uses the checked-in asset with the existing npm start command. Roll back
 via a narrow revert PR and normal auto-deploy, retaining every disk revision.
+
+### ADR — English Academy at /english
+
+The unlisted bilingual lesson library is public. The page does not load financial data.
+Use the existing signed administrator session at /english/admin after owner login.
+Create or edit a topic for one level, complete both activity sets, and confirm publication.
+Only publish material suitable for everyone. Share each A/B link privately with one
+learner. A replacement invalidates the earlier score submission credential.
+The URL fragment is removed on load. The browser remembers the student link
+on this device. Guests can practice. Only the latest grammar attempt per slot,
+lesson and part is reported. This is practice feedback, not verified assessment.
+
+english/routes.js registers explicit files and endpoints, never a directory listing.
+The first write seeds the single-instance disk file /var/data/english-academy/academy.json
+from english/week.json. Later updates use the editor. Keep this directory private
+and preserve it on rollback. No broker, Sheets, Telegram or paid audio operations.
+Use node english/check.cjs for disposable storage tests and the public browser
+suite for both hostnames. Deploy outside signal windows. Revert this PR to remove
+the routes without deleting saved lessons or scores.
