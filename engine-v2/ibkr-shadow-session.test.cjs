@@ -9,19 +9,19 @@ const {aggregateBatchReceipts}=require('./ibkr-coverage-batches.cjs');
 function minutes(day,count,open='14:30'){
  return Array.from({length:count},(_,i)=>new Date(Date.parse(day+'T'+open+':00Z')+i*60000).toISOString());
 }
-const priorDay=minutes('2026-12-21',390),tradingDay=minutes(DATE,31);
+const priorDay=minutes('2026-12-31',390),tradingDay=minutes(DATE,31);
 function bars(time,at=DATE+'T15:00:00Z'){
  const raw={time,source:'Last',chart_step:60};
  for(const k of ['open','close','high','low','volume'])raw[k]=time.map(()=>100);
  return history(raw,{step:'ONE_MIN',ticker:'AAPL',contractId:265598,at});
 }
-test('Tuesday 10:00 selects exactly the 30 completed same-day minutes, keeping daily history separate',()=>{
+test('Monday 10:00 selects exactly the 30 completed same-day minutes, keeping daily history separate',()=>{
  const h=bars([...priorDay,...tradingDay]);
  assert.equal(h.through,DATE);assert.equal(h.completedBars,30);assert.equal(h.openingPresent,true);
  assert.equal(h.incompleteExcluded,1);assert.equal(h.status,'PASS');assert.equal(h.engineReady,false);
  assert.deepEqual(h.rows.map(b=>b.start),tradingDay.slice(0,30));
- const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-21',aaplIntraday:h},{});
- assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-21');
+ const r=collectionReceipt({startedAt:DATE+'T15:00:00Z',through:'2026-12-31',aaplIntraday:h},{});
+ assert.equal(r.minuteThrough,DATE);assert.equal(r.through,'2026-12-31');
  const old=bars(priorDay);assert.equal(old.status,'INCOMPLETE');assert.equal(old.missingCount,30);assert.equal(old.completedBars,0);
 });
 test('first minute pending, missing opening and gaps cannot pass as live continuity',()=>{
@@ -31,8 +31,8 @@ test('first minute pending, missing opening and gaps cannot pass as live continu
  assert.equal(bars(raw,DATE+'T14:31:00Z').completedBars,1);
  assert.deepEqual(bars(tradingDay.slice(1)).missing,[570]);
  assert.deepEqual(bars(tradingDay.filter((_,i)=>i!==14)).missing,[584]);
- assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-21');
- assert.equal(bars(priorDay,'2026-12-21T22:15:00Z').through,'2026-12-21');
+ assert.equal(bars(raw,DATE+'T14:29:59Z').through,'2026-12-31');
+ assert.equal(bars(priorDay,'2026-12-31T22:15:00Z').through,'2026-12-31');
 });
 test('DST and early close use actual exchange boundaries',()=>{
  const july=bars(minutes('2026-07-06',30,'13:30'),'2026-07-06T14:00:00Z');
@@ -46,12 +46,12 @@ test('cannot pool premarket and regular session receipts',()=>{
  assert.equal(aggregateBatchReceipts(receipts).universe.attempted,518);
  receipts[2].minuteThrough=DATE;assert.throws(()=>aggregateBatchReceipts(receipts));
 });
-const held=['AAPL','MSFT','NVDA','GOOG','AMZN','TSLA','META','PG','LYV','AMT'];
+const held=['AAPL','MSFT','NVDA','GOOG','AMZN','TSLA'];
 function snapshot(review=false){
- return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-21',
-  active_count:held.length,active_portfolio:held.map(ticker=>({ticker})),candidates:[{ticker:'DIS'}],
-  research_session_date:'2026-12-21',decision_at:DATE+'T15:01:00Z',
-  quote_times:held.map(ticker=>({ticker,provider:'GOOGLEFINANCE',price:100,timestamp:DATE+'T14:58:12Z'}))};
+ return {epoch:'2026-10-19',price_policy:'GOOGLE_LATEST_1000_MODEL_V1',snapshot_date:review?DATE:'2026-12-31',
+  active_count:held.length,active_portfolio:held.map(ticker=>({ticker})),candidates:['DIS','META','PG','LYV','AMT'].map(ticker=>({ticker})),
+  research_session_date:'2026-12-31',decision_at:DATE+'T15:01:00Z',
+  quote_times:[...held,'META','PG','LYV','AMT'].map(ticker=>({ticker,provider:'GOOGLEFINANCE',price:100,timestamp:DATE+'T14:58:12Z'}))};
 }
 const collector={
  equityId:async()=>265598,
@@ -61,6 +61,16 @@ const collector={
 };
 test('holdings and candidates come from the validated observer, no stale or foreign substitution',()=>{
  assert.equal(targets(snapshot(),false).tickers.length,11);
+ const changed=snapshot();
+ changed.active_portfolio.pop();changed.active_count--;
+ assert.throws(()=>targets(changed,false));
+ changed.candidates.pop();
+ assert.throws(()=>targets(changed,false));
+ const fewer=snapshot();fewer.candidates.pop();
+ assert.throws(()=>targets(fewer,false));
+ // Post-review positions can differ from the Dec 31 basket.
+ const current=snapshot(true);current.active_portfolio.pop();current.active_count--;
+ assert.equal(targets(current,true).held.length,5);
  for(const change of [s=>s.snapshot_date='2026-12-10',s=>s.active_portfolio[1].ticker='AAPL',s=>s.price_policy='other',s=>s.active_portfolio[1].ticker='FAKE']){
   const s=snapshot();change(s);assert.throws(()=>targets(s,false));
  }
@@ -71,8 +81,8 @@ test('holdings and candidates come from the validated observer, no stale or fore
 test('fresh quotes require current regular-session LAST, real-time status, valid spread and no halt',async()=>{
  for(const patch of [{},{classification:'FROZEN'},{halted:true},{complete:false},{fresh:false},{sourceTime:priorDay[0]}]){
   const r=await measurePortfolio({phase:'freshness',collector:{...collector,equityQuote:async()=>({...await collector.equityQuote(),...patch})},fetchFn:async()=>Response.json(snapshot())});
-  assert.equal(r.held.requested,10);assert.equal(r.held.freshRealTime,Object.keys(patch).length?0:10);
-  assert.equal(r.exactOpen,10);assert.equal(r.continuous,10);assert.equal(r.positiveVolume,10);
+  assert.equal(r.held.requested,6);assert.equal(r.held.freshRealTime,Object.keys(patch).length?0:6);
+  assert.equal(r.exactOpen,6);assert.equal(r.continuous,6);assert.equal(r.positiveVolume,6);
  }
 });
 test('review matches original reference timestamps and reports pending before publication',async()=>{
@@ -97,9 +107,9 @@ test('minute comparisons use matching timestamps and keep provider failures dist
   throw Error('unavailable');
  };
  const r=await measurePortfolio({phase:'sources',collector,fetchFn});
- assert.equal(r.google.symbols,0);assert.equal(r.yahoo.symbols,10);assert.equal(r.yahoo.minutes,10);assert.equal(r.yahoo.openings,10);
+ assert.equal(r.google.symbols,0);assert.equal(r.yahoo.symbols,6);assert.equal(r.yahoo.minutes,6);assert.equal(r.yahoo.openings,6);
 });
-test('schedule is bounded to Tuesday, no make-up outside windows or user-specified slots',()=>{
+test('schedule is bounded to Monday, no make-up outside windows or user-specified slots',()=>{
  assert.equal(plan.length,54);
  for(const [i,p] of plan.entries()){
   assert.equal(due(p.start).slot,i);assert.equal(due(p.end-1).slot,i);

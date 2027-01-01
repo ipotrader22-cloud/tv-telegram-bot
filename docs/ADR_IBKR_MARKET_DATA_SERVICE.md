@@ -1,5 +1,34 @@
 # ADR: Independent IBKR market-data staging service 1.0
 
+## January 4, 2027 rehearsal
+
+The December 31 owner approval covers the diagnostics in PR 476 and one
+read-only staging rehearsal. This supersedes the earlier draft status and
+December 22 date only. Use one combined deployment on the existing paid
+probe. No new services or external triggers. No authentication expansion.
+
+The exchange calendar gives December 31 as the prior close and December 30
+as the replay date. The December 31 observer snapshot showed six holdings
+and five candidates under GOOGLE_LATEST_1000_MODEL_V1. Validate those counts,
+epoch, identities, policy and date before the review. Use the actual
+January 4 decision basket when published. Never assume a fixed 600 observations.
+
+Follow the [checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md).
+The 54 slots and separate audit use new dated claim keys. Compare the Google
+daily sample, matched opening and minute evidence, and published decision
+references. Count all 40 live selector checks by source, misses and age.
+Report Google comparisons separately from Google fallback. Stop admitting
+work at 16:10 ET. Retain the existing five-minute internal health checks
+and reuse the single cloud monitor for exceptions and the dated 16:25 report.
+Never retry a consumed claim or attempt unattended sign-in. If authorization
+is lost, record the gap and request separate permission before any reauthorization.
+
+Rollback to probe commit 70228a3f1803c38a0739e7e519f9fdeade243234
+(previous deployment dep-dcqbtp8ae00c73bp54fg) or revert both staging
+PRs and deploy the probe only. Verify SHA, startup and recovery. Preserve
+cache entries and alert monitoring. Mark missing observations explicitly.
+No production, pricing, financial, billing or database rollback.
+
 ## December 31, 2026 - Isolated rehearsal diagnostics (draft)
 
 The [December 22 reconciliation and January 4 checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md)
