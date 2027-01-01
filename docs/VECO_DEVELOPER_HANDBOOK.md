@@ -1,3 +1,13 @@
+## January 4, 2027 - One authorized IBKR staging session
+
+Handbook update required: YES. The [staging amendment](ADR_IBKR_MARKET_DATA_SERVICE.md#january-4-2027-rehearsal)
+activates the [dated checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md)
+on the existing probe only. Verify the live SHA, IBKR_SHADOW_MONITOR_STARTED,
+IBKR_SHADOW_ARMED 2027-01-04 54 and an independent AUTH OK event.
+Check the separate 05:15 ET audit and slots 0-53. Use the existing cloud
+monitor for exceptions and the 16:25 ET January 4 report. Google remains
+primary. No authorization to change trading, production or the credential scope.
+
 ## December 31, 2026 - Draft IBKR acceptance diagnostics
 
 Handbook update required: YES. Read the [reconciliation and proposed checklist](releases/IBKR_SHADOW_REVIEW_2026-12-31.md)

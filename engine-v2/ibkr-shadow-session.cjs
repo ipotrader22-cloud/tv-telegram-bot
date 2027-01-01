@@ -22,7 +22,8 @@ function targets(feed,review){
  const held=positions.map(p=>p.ticker);
  check(held.every(t=>pinned.has(t))&&new Set(held).size===held.length);
  if(!review){
-  check(held.length===10&&Array.isArray(feed.candidates)&&feed.candidates.length<=10);
+  // The verified Dec 31 observer basket applies only before the Jan 4 review.
+  check(held.length===6&&Array.isArray(feed.candidates)&&feed.candidates.length===5);
   const candidates=feed.candidates.map(c=>c.ticker);
   check(candidates.every(t=>pinned.has(t))&&new Set([...held,...candidates]).size===held.length+candidates.length);
   return {held,tickers:[...new Set([...held,...candidates])],references:new Map()};

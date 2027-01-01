@@ -27,10 +27,10 @@ function google(){
   chart:{meta:{symbol:'AAPL'},timestamp:dates.map(d=>opening(d)/1000),indicators:{quote:[{
    open:dates.map(()=>4),high:dates.map(()=>7),low:dates.map(()=>1),volume:dates.map(()=>10),close:dates.map(()=>4)}]}}};
 }
-test('Dec 22 only, correct prior close, no replay of old slots or trading next day',()=>{
- assert.equal(DATE,'2026-12-22');assert.equal(PRIOR,'2026-12-21');
- assert.equal(new Date(plan.at(-1).end).toISOString(),'2026-12-22T21:10:00.000Z');
- for(const offset of [-7,1])for(const job of [audit,...plan])assert.equal(due(job.start+offset*86400000),undefined);
+test('Jan 4 only, correct prior close, no replay of old slots or trading next day',()=>{
+ assert.equal(DATE,'2027-01-04');assert.equal(PRIOR,'2026-12-31');
+ assert.equal(new Date(plan.at(-1).end).toISOString(),'2027-01-04T21:10:00.000Z');
+ for(const offset of [-13,-4,-3,-2,-1,1])for(const job of [audit,...plan])assert.equal(due(job.start+offset*86400000),undefined);
 });
 test('strict whole-session reconstruction includes early closes and DST, never labels native daily',()=>{
  for(const offset of [30,60]){
