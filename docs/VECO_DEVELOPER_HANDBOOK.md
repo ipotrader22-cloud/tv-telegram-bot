@@ -1,3 +1,14 @@
+## January 2, 2027 — Swing rolling forecast pages
+
+Handbook update required: YES. During the #477 production check, the CPRT
+Google News link with the headline ending “Stock Price Forecast. Should You
+Buy CPRT?” resolved to a continuously updated StockInvest stock page.
+Reject this exact suffix for the requested symbol in both news sources.
+Keep other questions and dated reporting from the same publisher.
+Regression coverage in `tests/test_swing_company_news.js` includes CPRT,
+AIZ and a dotted ticker. Verify both locales and the API after deployment.
+Rollback is an isolated revert of this follow-up through the website PR flow.
+
 ## December 31, 2026 — Swing company news filtering
 
 Handbook update required: YES. Syndicated quote and forecast pages for TKO

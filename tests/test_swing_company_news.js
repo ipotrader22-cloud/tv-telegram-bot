@@ -248,6 +248,20 @@ test('TKO and UDR quote pages cannot crowd out dated company stories',()=>{
   assert.equal(items[0].published_utc,'2026-11-10T16:45:00.000Z');
  }
 });
+test('rolling stock forecasts cannot displace dated news from either provider',()=>{
+ const pub='Wed, 11 Nov 2026 18:15:00 GMT';
+ const title='Copart Stock Price Forecast. Should You Buy CPRT?';
+ const story='Should You Buy CPRT After Copart Earnings?';
+ const xml='<rss>'+rssItem(title+' - StockInvest.us',pub,'StockInvest.us')+
+  rssItem(story+' - StockInvest.us',pub,'StockInvest.us')+'</rss>';
+ const items=news.googleNewsRecords(xml,{ticker:'CPRT',company:'Copart',sessionDate:'2026-11-11',now});
+ assert.deepEqual(items.map(x=>x.headline),[story]);
+ const cards=page([
+  card('Assurant Stock Price Forecast. Should You Buy AIZ?', '1 hour ago','https://stockinvest.us/stock/AIZ','StockInvest.us'),
+  card('AIZ stock price forecast rises after earnings','2 hours ago','https://example.com/story')
+ ]);
+ assert.deepEqual(news.parseCards(cards,'AIZ','NYSE').cards.map(x=>x.title),['AIZ stock price forecast rises after earnings']);
+});
 test('directory filtering covers other listings and publishers, including regional feeds',()=>{
  for(const [ticker,title] of [
   ['SBAC','SBA Communications Corp(SBAC) Stock Price Today | Quotes &amp; News'],
@@ -255,6 +269,7 @@ test('directory filtering covers other listings and publishers, including region
   ['RTX','RTX Corporation (RTX.SW) Stock Price, News, Quote &amp; History'],
   ['RTX','RTX Corporation (RTX) Stock Price and Data'],
   ['BRK.B','Berkshire Hathaway (BRK.B) Stock Forecasts'],
+  ['BRK.B','Berkshire Hathaway Stock Price Forecast. Should You Buy BRK.B?'],
   ['XYZ','XYZ Stock Forecasts'],
   ['XYZ','XYZ Stock Price Today'],
   ['UDR','UDR Stock Price and Chart — NYSE:UDR'],
