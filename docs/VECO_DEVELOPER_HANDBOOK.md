@@ -1,3 +1,19 @@
+## December 31, 2026 — Swing company news filtering
+
+Handbook update required: YES. Syndicated quote and forecast pages for TKO
+and UDR received recent Google News timestamps and displaced dated stories.
+`lib/swing-company-news.js` checks fixed directory title formats after
+removing an exact publisher suffix for matching. Apply this before the
+Google Finance card limit and Google News RSS ranking for every listing.
+Keep substantive articles from the same publishers, existing date labels,
+older-story fallback and the empty result when no story qualifies.
+
+Run `tests/test_swing_company_news.js` for directory and article examples
+and `tests/test_swing_source_http.js` for EN/RU page and API coverage.
+After rollout, compare the signed-in news rows with the API for current
+positions. Roll back with a narrow revert PR and the normal website deploy.
+No portfolio, pricing, storage or writer changes are required.
+
 ## December 29, 2026 — SMIO website display name (feature branch)
 
 Handbook update required: YES. Owner-requested website-only name: `SMIO` replaces the legacy display label `SMIO_RSI Demo` in dashboard position, order, closed-trade and daily-summary presentation. `lib/website-system-label.js` normalizes the exact legacy label at website read/render boundaries, including historical Trade Metadata; stored rows, raw strategy identifiers, paper-mode contracts, Telegram messages, execution, P&L and risk logic remain unchanged. Regression assertions are in `tests/test_smio_demo_render.js`. Roll back via a narrow revert PR; no data migration. Production deployment and browser validation are unverified until the normal CI and safe rollout gates pass.

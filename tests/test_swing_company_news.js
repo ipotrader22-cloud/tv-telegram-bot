@@ -232,6 +232,78 @@ test('ordinary words, publisher suffixes and price pages cannot masquerade as co
   rssItem('FOX Stock Chart &amp; Technical Analysis - Yahoo Finance',pub)+'</rss>';
  assert.deepEqual(news.googleNewsRecords(xml,{ticker:'FOX',company:'Fox Corp',sessionDate:'2026-11-11',now}),[]);
 });
+test('TKO and UDR quote pages cannot crowd out dated company stories',()=>{
+ const latest='Wed, 11 Nov 2026 18:15:00 GMT',earlier='Tue, 10 Nov 2026 16:45:00 GMT';
+ for(const [ticker,company] of [['TKO','TKO Group Holdings'],['UDR','UDR']]){
+  const listing=company+', Inc. ('+ticker+') ';
+  const xml='<rss>'+
+   rssItem(listing+'Stock Forecasts - Yahoo Finance',latest)+
+   rssItem(listing+'stock forecasts - Yahoo! Finance Canada',latest,'Yahoo! Finance Canada')+
+   rssItem(listing+'Stock Price, News, Quote &amp; History - Yahoo Finance',latest)+
+   rssItem(listing+'stock price, news, quote and history - Yahoo Finance UK',latest,'Yahoo Finance UK')+
+   rssItem(ticker+' announces quarterly results - Yahoo Finance',earlier)+'</rss>';
+  const items=news.googleNewsRecords(xml,{ticker,company,sessionDate:'2026-11-11',now});
+  assert.deepEqual(items.map(x=>x.headline),[ticker+' announces quarterly results']);
+  assert.equal(items[0].news_is_older,true);
+  assert.equal(items[0].published_utc,'2026-11-10T16:45:00.000Z');
+ }
+});
+test('directory filtering covers other listings and publishers, including regional feeds',()=>{
+ for(const [ticker,title] of [
+  ['SBAC','SBA Communications Corp(SBAC) Stock Price Today | Quotes &amp; News'],
+  ['TDG','TransDigm Group (NYSE:TDG) Stock Forecast &amp; Analyst Predictions'],
+  ['RTX','RTX Corporation (RTX.SW) Stock Price, News, Quote &amp; History'],
+  ['RTX','RTX Corporation (RTX) Stock Price and Data'],
+  ['BRK.B','Berkshire Hathaway (BRK.B) Stock Forecasts'],
+  ['XYZ','XYZ Stock Forecasts'],
+  ['XYZ','XYZ Stock Price Today'],
+  ['UDR','UDR Stock Price and Chart — NYSE:UDR'],
+  ['UDR','UDR Stock Price Chart'],
+  ['RTX','KO,DECK,STX,BX,RTX,CAKE,LVS,RJF | Stock Prices | Quote Comparison - Yahoo Finance'],
+  ['ABT','ABT 261218 90.00C (ABT261218C90000) Stock Options Chain | Quotes &amp; News'],
+  ['SBAC','SBA Communications (SBAC) Stock Forecast and Price Target 2026'],
+  ['SBAC','SBA Communications (Nasdaq:SBAC) - Stock Analysis'],
+  ['TDG','Transdigm Group Inc. Market Cap – NYSE:TDG'],
+  ['ABT','Abbott Laboratories (ABT) Stock Price, News &amp; Analysis $ABT'],
+  ['SBAC','SBA Communications (SBAC) Stock Price, News &amp; Historical Data'],
+  ['SBAC',"Fund's SBA Communications Corp(SBAC) Holding History"],
+  ['XYZ','XYZ Stock: 192.88 USD | Valuation &amp; Key Levels']
+ ]){
+  const xml='<rss>'+rssItem(title+' - Example Wire','Wed, 11 Nov 2026 18:15:00 GMT','Example Wire')+'</rss>';
+  assert.deepEqual(news.googleNewsRecords(xml,{ticker,company:'Example Co',sessionDate:'2026-11-11',now}),[],title);
+ }
+});
+test('every pinned ticker rejects a syndicated forecast page before the two-story limit',()=>{
+ const names=require('../lib/swing-news-listings.json');
+ for(const [key,company] of Object.entries(names)){
+  const ticker=key.split(':')[1],pub='Wed, 11 Nov 2026 18:15:00 GMT';
+  const xml='<rss>'+rssItem(company+' ('+ticker+') Stock Forecasts — Yahoo Finance',pub)+
+   rssItem(ticker+' announces results',pub)+'</rss>';
+  const items=news.googleNewsRecords(xml,{ticker,company,sessionDate:'2026-11-11',now});
+  assert.deepEqual(items.map(x=>x.headline),[ticker+' announces results'],key);
+ }
+});
+test('substantive forecast and price headlines from the same publishers survive',()=>{
+ const titles=['Analysts raise TKO stock forecasts','TKO Group Holdings (TKO) Stock Forecasts Rise After Earnings',
+  'Analysts raise TKO Group Holdings (TKO) stock forecasts',
+  'TKO Stock Price Today Jumps on Contract News','How guidance changed TKO stock forecasts'];
+ for(const title of titles){
+  const xml='<rss>'+rssItem(title+' - Yahoo Finance','Wed, 11 Nov 2026 18:15:00 GMT')+'</rss>';
+  const items=news.googleNewsRecords(xml,{ticker:'TKO',company:'TKO Group Holdings',sessionDate:'2026-11-11',now});
+  assert.equal(items[0]?.headline,title);
+ }
+});
+test('Finance directory cards do not consume the card limit or suppress RSS',async()=>{
+ const dir=Array.from({length:9},(_,i)=>card('Assurant (AIZ) Stock Forecasts - MarketWatch','1 hour ago','https://example.com/'+i));
+ const real=card('AIZ raises guidance','1 hour ago','https://example.com/guidance');
+ assert.deepEqual(news.parseCards(page([...dir,real]),'AIZ','NYSE').cards.map(x=>x.title),['AIZ raises guidance']);
+ const reader=news.createCompanyNewsReader({clock:()=>now,fetcher:async url=>url.includes('/finance/')
+  ?new Response(page(dir))
+  :new Response('<rss>'+rssItem('AIZ Stock Forecasts - Yahoo Finance','Wed, 11 Nov 2026 18:15:00 GMT')+'</rss>')});
+ const item=(await reader({available:true,data:feed()})).data.active_portfolio[0];
+ assert.equal(item.company_news_status,'NO_VERIFIED_NEWS');
+ assert.deepEqual(item.company_news,[]);
+});
 test('verified identity survives missing Finance cards and the fallback reuses one quote page',async()=>{
  const seen=[];
  const items=await news.collectWithFallback({ticker:'META',exchange:'NASDAQ',now,sessionDate:'2026-11-11',
